@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: ubuntu-gcc
+            cc: gcc
+            alpine: false
+          - name: ubuntu-clang
+            cc: clang
+            alpine: false
+          - name: alpine-musl
+            cc: gcc
+            alpine: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install compiler
+        if: matrix.alpine != true
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ${{ matrix.cc }}
+
+      - name: make test
+        if: matrix.alpine != true
+        run: make test CC=${{ matrix.cc }}
+
+      - name: make test (alpine 3.24, musl)
+        if: matrix.alpine == true
+        run: |
+          docker run --rm -v "$PWD":/work -w /work alpine:3.24 \
+            sh -c 'apk add --no-cache build-base make && make clean && make test'
