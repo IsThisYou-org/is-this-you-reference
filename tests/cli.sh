@@ -5,21 +5,41 @@ set -eu
 cd "$(dirname "$0")/.."
 
 bin=./isthisyou_id
-known=6tlr2hx9-yzisotte-q8asb8b4-qkzu63al
+known=dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z
 
 out=$("$bin" decode "$known")
 printf '%s\n' "$out" | grep -q 'time 1796054400'
-printf '%s\n' "$out" | grep -q 'sid_hash 0x5d558799'
+printf '%s\n' "$out" | grep -q 'sid_hash 0xb26b4656'
 
-"$bin" verify "$known" iss1 1796054400 >/dev/null
+"$bin" verify "$known" iss1.example.com 1796054400 >/dev/null
 
-if "$bin" verify "$known" iss1 1796054401 >/dev/null 2>&1; then
+if "$bin" verify "$known" iss1.example.com 1796054401 >/dev/null 2>&1; then
 	echo "verify accepted the wrong time" >&2
 	exit 1
 fi
 
-if "$bin" verify "$known" iss1.example.com 1796054400 >/dev/null 2>&1; then
+if "$bin" verify "$known" other.example.net 1796054400 >/dev/null 2>&1; then
 	echo "verify accepted the wrong server id" >&2
+	exit 1
+fi
+
+if "$bin" verify "$known" iss1.example.com. 1796054400 >/dev/null 2>&1; then
+	echo "verify accepted a trailing dot" >&2
+	exit 1
+fi
+
+if "$bin" verify "$known" Iss1.example.com 1796054400 >/dev/null 2>&1; then
+	echo "verify accepted uppercase" >&2
+	exit 1
+fi
+
+if "$bin" gen Iss1.example.com 1796054400 >/dev/null 2>&1; then
+	echo "gen accepted uppercase" >&2
+	exit 1
+fi
+
+if "$bin" gen iss1.example.com. 1796054400 >/dev/null 2>&1; then
+	echo "gen accepted a trailing dot" >&2
 	exit 1
 fi
 

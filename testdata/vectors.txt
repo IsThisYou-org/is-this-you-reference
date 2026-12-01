@@ -1,8 +1,8 @@
 # Request ids produced by `isthisyou_id gen`.
-# The server id is the full issuer hostname (ASCII, no trailing dot).
+# server_id MUST be the full DNS hostname, lowercase, no trailing dot.
 # Fields: server_id unix_time request_id
 
-iss1.example.com 1796054400 dn682pv7-knu77dzc-yzoaljfp-smp7zmwf
+iss1.example.com 1796054400 dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z
 issuer.example.net 1700000000 vv0xhbrt-mnbn937i-75pz5h3z-ajmb4o3t
 id.example.org 1609459200 8prvd8z4-heev63gh-tc3105og-esyi38q0
 auth.issuer.example.com 1735689600 nr6dtvb7-klw4b8vk-p6o07972-9752zkw8

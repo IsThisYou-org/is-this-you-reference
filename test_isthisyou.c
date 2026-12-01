@@ -42,12 +42,11 @@ check_fnv(void)
 	CHECK(fnv1a32("") == 0x811c9dc5u);
 	CHECK(fnv1a32("a") == 0xe40c292cu);
 	CHECK(fnv1a32("foobar") == 0xbf9cf968u);
-	CHECK(fnv1a32("iss1") == 0x5d558799u);
 	CHECK(fnv1a32("iss1.example.com") == 0xb26b4656u);
 	CHECK(fnv1a32("issuer.example.net") == 0x0f9a9f63u);
 	CHECK(fnv1a32("id.example.org") == 0x4d281e4cu);
 
-	/* A trailing dot is a different server id. Do not strip it. */
+	/* A trailing dot changes the bytes, so the hash changes too. */
 	CHECK(fnv1a32("iss1.example.com") != fnv1a32("iss1.example.com."));
 
 	/* Bytes at and above 128 must be hashed as unsigned char, not sign-extended. */
@@ -126,35 +125,35 @@ check_shape(const char *name, const char *server, uint32_t unix_time)
 static void
 check_known(void)
 {
-	const char *name = "6tlr2hx9-yzisotte-q8asb8b4-qkzu63al";
+	const char *name = "dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z";
 	uint32_t t;
 	uint32_t sid;
 
 	CHECK(decode(name, &t, &sid) == 0);
 	CHECK(t == 1796054400u);
-	CHECK(sid == 0x5d558799u);
-	CHECK(sid == fnv1a32("iss1"));
-	CHECK(verify(name, "iss1", 1796054400u) == 0);
-	CHECK(verify(name, "iss2", 1796054400u) != 0);
-	CHECK(verify(name, "iss1.example.com", 1796054400u) != 0);
-	CHECK(verify(name, "iss1", 1796054401u) != 0);
-	CHECK(verify(name, "iss1", 0u) != 0);
+	CHECK(sid == 0xb26b4656u);
+	CHECK(sid == fnv1a32("iss1.example.com"));
+	CHECK(verify(name, "iss1.example.com", 1796054400u) == 0);
+	CHECK(verify(name, "iss2.example.com", 1796054400u) != 0);
+	CHECK(verify(name, "other.example.net", 1796054400u) != 0);
+	CHECK(verify(name, "iss1.example.com", 1796054401u) != 0);
+	CHECK(verify(name, "iss1.example.com", 0u) != 0);
+	CHECK(verify(name, "Iss1.example.com", 1796054400u) != 0);
+	CHECK(verify(name, "iss1.Example.com", 1796054400u) != 0);
+	CHECK(verify(name, "iss1.example.com.", 1796054400u) != 0);
 }
 
 static void
 check_round_trip(void)
 {
 	static const char *servers[] = {
-		"",
-		"a",
-		"iss1",
 		"iss1.example.com",
 		"issuer.example.net",
 		"id.example.org",
 		"auth.issuer.example.com",
 		"my-issuer.example.com",
-		"localhost",
-		"iss1.example.com.",
+		"key1.example.org",
+		"clock.example.com",
 	};
 	static const uint32_t times[] = {
 		0u,
@@ -204,22 +203,22 @@ check_reject(void)
 {
 	static const char *bad[] = {
 		"",
-		"6tlr2hx9-yzisotte-q8asb8b4-qkzu63a",
-		"6tlr2hx9-yzisotte-q8asb8b4-qkzu63all",
-		"6tlr2hx9-yzisotte-q8asb8b4-qkzu63al-extra",
-		"6tlr2hx9yzisotteq8asb8b4qkzu63alxxx",
-		"6tlr2hx-9yzisotte-q8asb8b4-qkzu63al",
-		"6tlr2hx9--zisotte-q8asb8b4-qkzu63al",
-		"6tlr2hx9_yzisotte-q8asb8b4-qkzu63al",
-		"6TLR2HX9-yzisotte-q8asb8b4-qkzu63al",
-		"6tlr2hx9-yzisotte-q8asb8b4-qkzu63aL",
-		"6tlr2hx9-YzisotTe-q8asb8b4-qkzu63al",
-		"6tlr2hx9-yzisotte-q8asb8b4-qkzu63a!",
-		"6tlr2hx9-yzisotte-q8asb8b4-qkzu_3al",
-		"6tlr2hx9-yzisotte-q8asb8b4-qkzu63a ",
-		"6tlr2hx9-yzisotte-q8asb8b4-qkzu.3al",
+		"dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7",
+		"dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7zz",
+		"dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z-extra",
+		"dnrhrpr7kbqkcpr7eng1pffx7atwre7zxxx",
+		"dnrhrpr-7kbqkcpr7-eng1pffx-7atwre7z",
+		"dnrhrpr7--bqkcpr7-eng1pffx-7atwre7z",
+		"dnrhrpr7_kbqkcpr7-eng1pffx-7atwre7z",
+		"DNRHRPR7-kbqkcpr7-eng1pffx-7atwre7z",
+		"dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7Z",
+		"dnrhrpr7-KbqkcPr7-eng1pffx-7atwre7z",
+		"dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7!",
+		"dnrhrpr7-kbqkcpr7-eng1pffx-7atw_e7z",
+		"dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7 ",
+		"dnrhrpr7-kbqkcpr7-eng1pffx-7atwre.z",
 		"-----------------------------------",
-		"6tlr2hx9-yzisotte-q8asb8b4-qkzu63al\n",
+		"dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z\n",
 	};
 	uint32_t t;
 	uint32_t sid;
@@ -229,11 +228,11 @@ check_reject(void)
 	nbad = (int)(sizeof bad / sizeof bad[0]);
 	for (i = 0; i < nbad; i++) {
 		CHECK(decode(bad[i], &t, &sid) != 0);
-		CHECK(verify(bad[i], "iss1", 1796054400u) != 0);
+		CHECK(verify(bad[i], "iss1.example.com", 1796054400u) != 0);
 	}
 	CHECK(decode(NULL, &t, &sid) != 0);
-	CHECK(verify(NULL, "iss1", 1796054400u) != 0);
-	CHECK(verify("6tlr2hx9-yzisotte-q8asb8b4-qkzu63al", NULL, 1796054400u) != 0);
+	CHECK(verify(NULL, "iss1.example.com", 1796054400u) != 0);
+	CHECK(verify("dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z", NULL, 1796054400u) != 0);
 }
 
 /* Draw enough ids that every alphabet character shows up at least once. */
@@ -244,7 +243,7 @@ check_coverage(void)
 		"iss1.example.com",
 		"issuer.example.net",
 		"id.example.org",
-		"a",
+		"key1.example.org",
 	};
 	const char *alphabet = "0123456789abcdefghijklmnopqrstuvwxyz";
 	int seen[128];

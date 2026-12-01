@@ -13,7 +13,32 @@ usage(void)
 	    "usage:\n"
 	    "  isthisyou_id gen <server_id> [unix_time]\n"
 	    "  isthisyou_id decode <name>\n"
-	    "  isthisyou_id verify <name> <server_id> <start>\n");
+	    "  isthisyou_id verify <name> <server_id> <start>\n"
+	    "\n"
+	    "server_id MUST be the full DNS hostname, lowercase, no trailing dot.\n"
+	    "Example: iss1.example.com\n");
+}
+
+/* Uppercase or a trailing dot is not a hostname we will accept. */
+static int
+bad_server_id(const char *s)
+{
+	int n;
+
+	if (s == NULL)
+		return 1;
+	n = 0;
+	while (s[n] != '\0') {
+		unsigned char c;
+
+		c = (unsigned char)s[n];
+		if (c >= 'A' && c <= 'Z')
+			return 1;
+		n++;
+	}
+	if (n > 0 && s[n - 1] == '.')
+		return 1;
+	return 0;
 }
 
 /* Decimal unsigned 32-bit value. Rejects junk and values past 2^32-1. */
@@ -43,6 +68,10 @@ cmd_gen(int argc, char **argv)
 
 	if (argc != 3 && argc != 4) {
 		usage();
+		return 1;
+	}
+	if (bad_server_id(argv[2])) {
+		fprintf(stderr, "bad server_id\n");
 		return 1;
 	}
 	if (argc == 3) {

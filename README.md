@@ -7,16 +7,26 @@ The id carries two things:
 - a Unix time
 - a hash of the server id
 
-The server id is the full issuer hostname.
-Example: `iss1.example.com`
-ASCII. No trailing dot.
+## Server id
+
+The server id MUST be the server's full DNS hostname.
+
+- lowercase
+- no trailing dot
+
+Use `iss1.example.com`.
+
+A short label such as `key1` can belong to two orgs.
+The full hostname keeps those servers apart.
+
+`gen` and `verify` reject uppercase letters and a trailing dot.
 
 ## Shape
 
 35 characters. Four blocks of 8. A hyphen between blocks.
 
 ```
-6tlr2hx9-yzisotte-q8asb8b4-qkzu63al
+dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z
 ```
 
 Each block uses `0-9` and `a-z` only.
@@ -74,13 +84,11 @@ isthisyou_id verify <name> <server_id> <start>
 Exit `0` means ok. Exit `1` means not ok.
 
 ```
-isthisyou_id decode 6tlr2hx9-yzisotte-q8asb8b4-qkzu63al
+isthisyou_id decode dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z
 ```
 
-That prints time `1796054400` and hash `0x5d558799`
-(the hash of the short name `iss1`).
-
-Pass the full hostname, such as `iss1.example.com`, when you mint a new id.
+That prints time `1796054400` and hash `0xb26b4656`.
+The hash is `FNV-1a-32` of `iss1.example.com`.
 
 ## Library
 

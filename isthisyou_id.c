@@ -12,6 +12,9 @@
  *
  * The low bit of t sits in the leftmost character.
  * The other bits of the character are chosen from a fixed pool.
+ *
+ * server_id MUST be the server's full DNS hostname, lowercase,
+ * with no trailing dot. Example: iss1.example.com
  */
 
 #define _DEFAULT_SOURCE
@@ -186,13 +189,35 @@ decode(const char *name, uint32_t *time_out, uint32_t *sid_hash_out)
 	return 0;
 }
 
+/* Uppercase or a trailing dot is not a hostname we will accept. */
+static int
+bad_server_id(const char *s)
+{
+	int n;
+
+	if (s == NULL)
+		return 1;
+	n = 0;
+	while (s[n] != '\0') {
+		unsigned char c;
+
+		c = (unsigned char)s[n];
+		if (c >= 'A' && c <= 'Z')
+			return 1;
+		n++;
+	}
+	if (n > 0 && s[n - 1] == '.')
+		return 1;
+	return 0;
+}
+
 int
 verify(const char *name, const char *server_id, uint32_t expected_start)
 {
 	uint32_t t;
 	uint32_t sid;
 
-	if (server_id == NULL)
+	if (bad_server_id(server_id))
 		return -1;
 	if (decode(name, &t, &sid) != 0)
 		return -1;
