@@ -13,8 +13,9 @@
  * The low bit of t sits in the leftmost character.
  * The other bits of the character are chosen from a fixed pool.
  *
- * server_id MUST be the server's full DNS hostname, lowercase,
- * with no trailing dot. Example: iss1.example.com
+ * The server id is the key's full DNS name with the first label
+ * removed. Lowercase, no trailing dot. Example: iss1.example.com
+ * gen and verify take that server id, not the full key name.
  */
 
 #define _DEFAULT_SOURCE

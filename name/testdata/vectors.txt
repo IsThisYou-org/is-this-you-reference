@@ -1,5 +1,6 @@
 # Request ids produced by `isthisyou_id gen`.
-# server_id MUST be the full DNS hostname, lowercase, no trailing dot.
+# server_id is the key's full DNS name with the first 4x8 label removed.
+# Lowercase. No trailing dot. Example: iss1.example.com
 # Fields: server_id unix_time request_id
 
 iss1.example.com 1796054400 dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z

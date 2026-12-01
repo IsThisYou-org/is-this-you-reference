@@ -15,8 +15,8 @@ usage(void)
 	    "  isthisyou_id decode <name>\n"
 	    "  isthisyou_id verify <name> <server_id> <start>\n"
 	    "\n"
-	    "server_id MUST be the full DNS hostname, lowercase, no trailing dot.\n"
-	    "Example: iss1.example.com\n");
+	    "server_id is the key's full DNS name with the first 4x8 label removed.\n"
+	    "Lowercase, no trailing dot. Example: iss1.example.com\n");
 }
 
 /* Uppercase or a trailing dot is not a hostname we will accept. */

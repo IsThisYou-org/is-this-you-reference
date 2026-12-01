@@ -1,5 +1,9 @@
 name: CI
 
+# `make test` at the repo root visits every directory in the top-level
+# Makefile SUBDIRS list. Add a directory there to test it here too,
+# on gcc, clang, and alpine:3.24.
+
 on:
   push:
   pull_request:
