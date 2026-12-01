@@ -154,6 +154,7 @@ check_round_trip(void)
 		"my-issuer.example.com",
 		"key1.example.org",
 		"clock.example.com",
+		"svr1.keys.example.com",
 	};
 	static const uint32_t times[] = {
 		0u,
@@ -324,6 +325,25 @@ check_vectors(void)
 	CHECK(rows >= 4);
 }
 
+/*
+ * A deeper key name <id>.svr1.keys.example.com has server id
+ * svr1.keys.example.com. gen and verify take that server id.
+ */
+static void
+check_deeper_server_id(void)
+{
+	const char *server = "svr1.keys.example.com";
+	const char *known = "dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z";
+	char buf[ISTHISYOU_ID_BUF];
+
+	generate(server, 1700000000u, buf);
+	check_shape(buf, server, 1700000000u);
+	CHECK(fnv1a32(server) != fnv1a32("iss1.example.com"));
+	CHECK(verify(buf, "iss1.example.com", 1700000000u) != 0);
+	CHECK(verify(known, server, 1796054400u) != 0);
+	CHECK(verify(known, "iss1.example.com", 1796054400u) == 0);
+}
+
 int
 main(void)
 {
@@ -331,6 +351,7 @@ main(void)
 	check_pools();
 	check_known();
 	check_round_trip();
+	check_deeper_server_id();
 	check_reject();
 	check_coverage();
 	check_vectors();
