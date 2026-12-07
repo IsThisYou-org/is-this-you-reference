@@ -55,6 +55,16 @@ def with_reqid(name):
     return mutate(name, lambda doc: doc.update(reqid="8nf46xv3-wvqwolro-56s94jbp-3epofygv"))
 
 
+def until_without_cert_list(doc):
+    doc["payload"].pop("cert", None)
+    doc["payload"].pop("permit", None)
+
+
+def until_with_empty_cert_list(doc):
+    doc["payload"]["cert"] = []
+    doc["payload"].pop("permit", None)
+
+
 SCHEMAS = {os.path.basename(path): load_json(path) for path in sorted(glob.glob(os.path.join(HERE, "*.schema.json")))}
 REGISTRY = Registry().with_resources([(name, Resource.from_contents(schema)) for name, schema in SCHEMAS.items()])
 
@@ -162,6 +172,18 @@ check(
 NEGATIVE = [
     ("cert-request: cert list but no until", "cert-request",
      mutate("cert-request.age.json", lambda doc: doc["payload"].pop("until"))),
+    ("cert-request: until without cert list", "cert-request", mutate("cert-request.age.json",
+                                                                     until_without_cert_list)),
+    ("cert-request: until with empty cert list", "cert-request",
+     mutate("cert-request.age.json", until_with_empty_cert_list)),
+    ("certificate: until without cert list", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].pop("cert"))),
+    ("certificate: cert list without until", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].pop("until"))),
+    ("unsigned-object: until without cert list", "unsigned-object",
+     mutate("certificate.issuer-openapi.json", until_without_cert_list)),
+    ("unsigned-object: cert list without until", "unsigned-object",
+     mutate("certificate.issuer-openapi.json", lambda doc: doc["payload"].pop("until"))),
     ("cert-request: cert list but no domain", "cert-request",
      mutate("cert-request.age.json", lambda doc: doc["payload"].pop("domain"))),
     ("cert-request: cert is a bare string", "cert-request",

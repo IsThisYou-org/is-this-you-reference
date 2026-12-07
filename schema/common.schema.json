@@ -5,12 +5,12 @@
   "description": "Shared definitions. Compact-form rule: Signed Objects omit anything implied, so these patterns reject long forms (no scheme prefixes, no trailing dots, no absolute key names). Signatures are ES384.",
   "$defs": {
     "unixTime": {
-      "description": "Unix time in seconds.",
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
       "type": "integer",
       "minimum": 0
     },
     "startTime": {
-      "description": "Unix time in seconds. Fits the unsigned 32-bit time that the 4x8 names encode.",
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC. Fits the unsigned 32-bit time that the 4x8 names encode.",
       "type": "integer",
       "minimum": 0,
       "maximum": 4294967295
@@ -140,7 +140,7 @@
       ]
     },
     "certPayload": {
-      "description": "Payload of a certificate as issued. `domain`, `until` and a non-empty `cert` list are all mandatory. `ds` is added for signing and removed before issue, so it is never present. Issuer-defined extra fields are allowed. `payload.api`, if present, is a response endpoint without a scheme.",
+      "description": "Payload of a certificate as issued. A certificate has `domain`, `until`, and a non-empty `cert` type-name list: `until` and that list come together. `until` is a Unix time integer, seconds since 1970-01-01 UTC. `ds` is added for signing and removed before issue, so it is never present. Issuer-defined extra fields are allowed. `payload.api`, if present, is a response endpoint without a scheme.",
       "type": "object",
       "required": [
         "domain",
@@ -152,7 +152,7 @@
           "$ref": "#/$defs/domainName"
         },
         "until": {
-          "description": "Contract end, Unix seconds. Top-level expiry never exceeds it. Must be after start (cross-field, not expressible).",
+          "description": "Contract end as a Unix time integer: seconds since 1970-01-01 UTC. Top-level expiry never exceeds it. Must be after start (cross-field, not expressible). Present together with a non-empty cert type-name list.",
           "$ref": "#/$defs/unixTime"
         },
         "cert": {
@@ -182,13 +182,14 @@
       }
     },
     "issuerPayload": {
-      "description": "Payload of an object the issuer signs, copied unchanged and never normalised. Conditional: a non-empty `cert` list makes it a cert, so `domain` and `until` become required and `permit` is allowed. An absent or empty `cert` list is not a cert: `until` is optional, `permit` is not used. `domain` is not required without a cert list (an info request does not yet know the domain).",
+      "description": "Payload of an object the issuer signs, copied unchanged and never normalised. `until` and a non-empty `cert` type-name list define a certificate and come together: both, or neither. A non-empty `cert` list requires `domain` and `until`, and allows `permit`. `until` requires that non-empty `cert` list. With neither, `permit` is not used and `domain` is not required (an info request does not yet know the domain). `until` is a Unix time integer, seconds since 1970-01-01 UTC. This `cert` list is type names, not the certificate object used in an attestation or in ack, refresh and revoke.",
       "type": "object",
       "properties": {
         "domain": {
           "$ref": "#/$defs/domainName"
         },
         "until": {
+          "description": "Contract end as a Unix time integer: seconds since 1970-01-01 UTC. Present only together with a non-empty cert type-name list.",
           "$ref": "#/$defs/unixTime"
         },
         "cert": {
@@ -215,28 +216,50 @@
       "additionalProperties": {
         "$ref": "#/$defs/payloadValue"
       },
-      "if": {
-        "required": [
-          "cert"
-        ],
-        "properties": {
-          "cert": {
-            "type": "array",
-            "minItems": 1
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "cert"
+            ],
+            "properties": {
+              "cert": {
+                "type": "array",
+                "minItems": 1
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "domain",
+              "until"
+            ]
+          },
+          "else": {
+            "properties": {
+              "permit": false
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "until"
+            ]
+          },
+          "then": {
+            "required": [
+              "cert"
+            ],
+            "properties": {
+              "cert": {
+                "type": "array",
+                "minItems": 1
+              }
+            }
           }
         }
-      },
-      "then": {
-        "required": [
-          "domain",
-          "until"
-        ]
-      },
-      "else": {
-        "properties": {
-          "permit": false
-        }
-      }
+      ]
     },
     "certChallengePayload": {
       "description": "Certificate challenge payload (site to phone). `req` is the type list wanted and mirrors `cert`. `api`, when present, is the response endpoint without a scheme.",

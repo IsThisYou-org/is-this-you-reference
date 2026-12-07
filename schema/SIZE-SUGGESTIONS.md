@@ -6,7 +6,7 @@
 4. The 4x8 ids are 35 characters each (3 hyphens). `pubkey` carries the same 32-bit time as `start`.
 5. An attestation embeds the whole certificate. Its `issuer`, `api`, `pubkey`, `domain` and `until` are all repeated, and the attestation's own `issuer` equals the cert's `payload.domain`.
 6. `payload.qry` echoes the challenge payload the site already holds.
-7. `expiry` is a 10-digit absolute time. A lifetime relative to `start` would be shorter, and for pre-registration certs `expiry` equals `until`.
+7. `expiry` is a 10-digit Unix time in seconds. A lifetime relative to `start` would be shorter, and for pre-registration certs `expiry` equals `until`.
 8. Age types are long strings (`age_18-20`). `permit: ["*"]` is a list for one character.
 9. `color` and `label` are display text signed into every cert.
 10. In info requests, LDAP attribute names are long (`telephoneNumber`), and `terms` is a full URL.

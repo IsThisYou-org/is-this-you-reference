@@ -18,9 +18,11 @@
       "$ref": "common.schema.json#/$defs/domainName"
     },
     "start": {
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
       "$ref": "common.schema.json#/$defs/startTime"
     },
     "expiry": {
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
       "$ref": "common.schema.json#/$defs/unixTime"
     },
     "payload": {
@@ -38,5 +40,5 @@
   },
   "additionalProperties": false,
   "title": "Signed Object (envelope)",
-  "description": "Common top-level fields of every Signed Object. sig is the only property outside the signed content. There is no type or version field and no top-level reqid; the type is identified by the payload contents. pubkey uniqueness identifies the object. Formats evolve backwards-compatibly."
+  "description": "Common top-level fields of every Signed Object. sig is the only property outside the signed content. start and expiry are Unix time integers, seconds since 1970-01-01 UTC. There is no type or version field and no top-level reqid; the type is identified by the payload contents. pubkey uniqueness identifies the object. Formats evolve backwards-compatibly."
 }

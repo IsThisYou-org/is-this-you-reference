@@ -13,6 +13,7 @@
       "$ref": "common.schema.json#/$defs/issuerPayload"
     },
     "lifetime": {
+      "description": "Duration in seconds, not a Unix timestamp. Default when omitted: 90 days with a non-empty cert list, otherwise 1 hour (config).",
       "type": "integer"
     },
     "api": {

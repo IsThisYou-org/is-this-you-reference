@@ -25,9 +25,11 @@
       "$ref": "common.schema.json#/$defs/apiLabel"
     },
     "start": {
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
       "$ref": "common.schema.json#/$defs/startTime"
     },
     "expiry": {
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
       "$ref": "common.schema.json#/$defs/unixTime"
     },
     "payload": {
