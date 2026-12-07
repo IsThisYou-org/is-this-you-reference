@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "attestation.schema.json",
+  "type": "object",
+  "required": [
+    "pubkey",
+    "issuer",
+    "start",
+    "expiry",
+    "payload",
+    "sig"
+  ],
+  "properties": {
+    "pubkey": {
+      "$ref": "common.schema.json#/$defs/id4x8"
+    },
+    "issuer": {
+      "$ref": "common.schema.json#/$defs/domainName"
+    },
+    "start": {
+      "$ref": "common.schema.json#/$defs/startTime"
+    },
+    "expiry": {
+      "$ref": "common.schema.json#/$defs/unixTime"
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "cert",
+        "qry"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cert": {
+          "$ref": "certificate.schema.json"
+        },
+        "qry": {
+          "$ref": "common.schema.json#/$defs/certChallengePayload"
+        }
+      }
+    },
+    "alg": {
+      "$ref": "common.schema.json#/$defs/signedObjectAlg"
+    },
+    "sig": {
+      "$ref": "common.schema.json#/$defs/sig"
+    },
+    "api": false
+  },
+  "additionalProperties": false,
+  "title": "Attestation (certificate presentation)",
+  "description": "Short-lived response signed by a single-use pool key under the user's domain. payload.cert is the full certificate as issued (not a list of type names). payload.qry is the payload of the challenge being answered. api is absent."
+}

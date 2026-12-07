@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Check every schema against the 2020-12 metaschema, then run the examples.
+
+Usage: python3 validate.py   (needs: pip install jsonschema)
+Paths are relative to this file, so it works from the repo root or from schema/.
+"""
+import copy
+import glob
+import json
+import os
+import sys
+
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
+from referencing import Registry, Resource
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FAILS = 0
+
+
+def load_json(path):
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def validator(name):
+    return Draft202012Validator(SCHEMAS[name], registry=REGISTRY)
+
+
+def example(name):
+    return load_json(os.path.join(HERE, "examples", name))
+
+
+def check(label, schema, doc, ok):
+    global FAILS
+    errs = sorted(validator(schema).iter_errors(doc), key=str)
+    good = (not errs) == ok
+    if not good:
+        FAILS += 1
+    status = "PASS" if good else "FAIL"
+    kind = "valid  " if ok else "invalid"
+    detail = ""
+    if not good and errs:
+        detail = "-> " + errs[0].message[:150]
+    print(status, kind, label, detail)
+
+
+def mutate(name, fn):
+    doc = copy.deepcopy(example(name))
+    fn(doc)
+    return doc
+
+
+def with_reqid(name):
+    return mutate(name, lambda doc: doc.update(reqid="8nf46xv3-wvqwolro-56s94jbp-3epofygv"))
+
+
+SCHEMAS = {os.path.basename(path): load_json(path) for path in sorted(glob.glob(os.path.join(HERE, "*.schema.json")))}
+REGISTRY = Registry().with_resources([(name, Resource.from_contents(schema)) for name, schema in SCHEMAS.items()])
+
+for schema_name, schema in SCHEMAS.items():
+    try:
+        Draft202012Validator.check_schema(schema)
+        print("schema ok   ", schema_name)
+    except SchemaError as exc:
+        FAILS += 1
+        print("SCHEMA BAD  ", schema_name, exc)
+
+POSITIVE = [
+    ("cert-request.age.json", "cert-request"),
+    ("cert-request.no-cert.json", "cert-request"),
+    ("certificate.issuer-openapi.json", "certificate"),
+    ("refresh-request.json", "refresh-request"),
+    ("certificate.design-doc.json", "certificate"),
+    ("attestation.design-doc.json", "attestation"),
+    ("info-request.design-doc.json", "info-request"),
+    ("info-response.design-doc.json", "info-response"),
+    ("ack-request.json", "ack-request"),
+    ("revoke-request.json", "revoke-request"),
+]
+ENVELOPE_TYPES = ("certificate", "attestation", "info-request", "info-response")
+PHONE_SIGNED = ("ack-request", "revoke-request", "refresh-request")
+for filename, type_name in POSITIVE:
+    check(filename + " as " + type_name, type_name + ".schema.json", example(filename), True)
+    if type_name in ENVELOPE_TYPES:
+        check(filename + " via signed-object-any", "signed-object-any.schema.json", example(filename), True)
+        check(filename + " via signed-object envelope", "signed-object.schema.json", example(filename), True)
+    if type_name in PHONE_SIGNED:
+        check(filename + " via signed-object envelope", "signed-object.schema.json", example(filename), True)
+
+# TBD placeholders: an object with only the indicator is enough
+for type_name, field in (("wallet", "wallet"), ("payme", "payme"), ("transfer", "transfer"), ("browser", "browser")):
+    placeholder = {
+        "pubkey": "dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z",
+        "issuer": "shop.example",
+        "start": 1700000000,
+        "expiry": 1700003600,
+        "payload": {
+            field: {
+                "tbd": True
+            }
+        },
+        "sig": "A" * 128,
+    }
+    check(type_name + " TBD placeholder", type_name + ".schema.json", placeholder, True)
+    check(type_name + " via signed-object-any", "signed-object-any.schema.json", placeholder, True)
+
+check(
+    "cert-request: short payload.api is fine",
+    "cert-request.schema.json",
+    {
+        **example("cert-request.age.json"), "payload": {
+            **example("cert-request.age.json")["payload"], "api": "shop.example"
+        }
+    },
+    True,
+)
+check(
+    "cert-request: user field boolean/null/integer/string",
+    "cert-request.schema.json",
+    {
+        **example("cert-request.age.json"),
+        "payload": {
+            **example("cert-request.age.json")["payload"],
+            "flag": True,
+            "missing": None,
+            "count": 2,
+            "ratio": "1.5",
+            "nested": {
+                "ok": False
+            },
+        },
+    },
+    True,
+)
+check(
+    "certificate: color #1A73E8 uppercase",
+    "certificate.schema.json",
+    {
+        **example("certificate.design-doc.json"),
+        "payload": {
+            **example("certificate.design-doc.json")["payload"], "color": "#1A73E8"
+        },
+    },
+    True,
+)
+check(
+    "info-response: string attribute inside info",
+    "info-response.schema.json",
+    mutate("info-response.design-doc.json", lambda doc: doc["payload"]["info"].update(age="18")),
+    True,
+)
+check(
+    "certificate: alg ES384 is allowed",
+    "certificate.schema.json",
+    {
+        **example("certificate.issuer-openapi.json"), "alg": "ES384"
+    },
+    True,
+)
+
+NEGATIVE = [
+    ("cert-request: cert list but no until", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].pop("until"))),
+    ("cert-request: cert list but no domain", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].pop("domain"))),
+    ("cert-request: cert is a bare string", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(cert="age_18-20"))),
+    ("cert-request: age_19-20 is not a band", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(cert=["age_19-20"]))),
+    ("cert-request: empty cert list with permit", "cert-request",
+     mutate("cert-request.no-cert.json", lambda doc: doc["payload"].update(cert=[], permit=["*"]))),
+    ("cert-request: payload carries req", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(req=["age"]))),
+    ("cert-request: trailing dot in domain", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(domain="shop.example."))),
+    ("cert-request: unknown top-level field", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc.update(extra=1))),
+    ("cert-request: leftover key field", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc.update(key="AAAA"))),
+    ("cert-request: alg ES256", "cert-request", mutate("cert-request.age.json", lambda doc: doc.update(alg="ES256"))),
+    ("cert-request: alg ES512", "cert-request", mutate("cert-request.age.json", lambda doc: doc.update(alg="ES512"))),
+    ("certificate: api with https://", "certificate",
+     mutate("certificate.issuer-openapi.json", lambda doc: doc.update(api="https://api.example.com"))),
+    ("certificate: api trailing dot", "certificate",
+     mutate("certificate.issuer-openapi.json", lambda doc: doc.update(api="api."))),
+    ("certificate: absolute pubkey (trailing dot)", "certificate",
+     mutate("certificate.issuer-openapi.json", lambda doc: doc.update(pubkey=doc["pubkey"] + ".example.com."))),
+    ("certificate: pubkey not 4x8", "certificate",
+     mutate("certificate.issuer-openapi.json", lambda doc: doc.update(pubkey="abc.iss1"))),
+    ("certificate: ds present", "certificate",
+     mutate("certificate.issuer-openapi.json", lambda doc: doc["payload"].update(ds="x"))),
+    ("certificate: empty cert list", "certificate",
+     mutate("certificate.issuer-openapi.json", lambda doc: doc["payload"].update(cert=[]))),
+    ("certificate: no sig", "certificate", mutate("certificate.issuer-openapi.json", lambda doc: doc.pop("sig"))),
+    ("certificate: short sig", "certificate",
+     mutate("certificate.issuer-openapi.json", lambda doc: doc.update(sig="AAAA"))),
+    ("certificate: alg ES256", "certificate",
+     mutate("certificate.issuer-openapi.json", lambda doc: doc.update(alg="ES256"))),
+    ("attestation: api present", "attestation",
+     mutate("attestation.design-doc.json", lambda doc: doc.update(api="certs"))),
+    ("attestation: top-level reqid", "attestation", with_reqid("attestation.design-doc.json")),
+    ("info-request: no payload.api", "info-request",
+     mutate("info-request.design-doc.json", lambda doc: doc["payload"].pop("api"))),
+    ("info-request: payload.api with https://", "info-request",
+     mutate("info-request.design-doc.json", lambda doc: doc["payload"].update(api="https://example.com"))),
+    ("info-request: payload.api with path", "info-request",
+     mutate("info-request.design-doc.json", lambda doc: doc["payload"].update(api="example.com/x"))),
+    ("info-request: top-level api", "info-request",
+     mutate("info-request.design-doc.json", lambda doc: doc.update(api="example.com"))),
+    ("info-request: leftover type field", "info-request",
+     mutate("info-request.design-doc.json", lambda doc: doc.update(type="info"))),
+    ("cert-request: float in payload", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(ratio=1.5))),
+    ("cert-request: nested float in payload", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(nested={"ratio": 1.5}))),
+    ("cert-request: float in list", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(vals=[1, 1.5]))),
+    ("cert-request: color not hex", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(color="blue"))),
+    ("cert-request: color short hex", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(color="#fff"))),
+    ("cert-request: color missing hash", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(color="336699"))),
+    ("cert-request: color too long", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(color="#33669900"))),
+    ("certificate: color invalid hex digit", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(color="#GG0000"))),
+    ("info-response: echoed qry api with https://", "info-response",
+     mutate("info-response.design-doc.json", lambda doc: doc["payload"]["qry"].update(api="https://example.com"))),
+    ("info-response: loose attribute in payload", "info-response",
+     mutate("info-response.design-doc.json", lambda doc: doc["payload"].update(cn="James"))),
+    ("info-response: non-string attribute", "info-response",
+     mutate("info-response.design-doc.json", lambda doc: doc["payload"]["info"].update(age=18))),
+    ("cert-request: payload.api with https://", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(api="https://shop.example"))),
+    ("attestation: echoed qry api with https://", "attestation",
+     mutate("attestation.design-doc.json", lambda doc: doc["payload"]["qry"].update(api="https://shop.example"))),
+    ("any: payload without a recognised indicator", "signed-object-any",
+     mutate("certificate.design-doc.json", lambda doc: doc.update(payload={"foo": "bar"}))),
+    ("refresh: leftover payload.key", "refresh-request",
+     mutate("refresh-request.json", lambda doc: doc["payload"].update(key="AAAA"))),
+    ("refresh: missing start", "refresh-request", mutate("refresh-request.json", lambda doc: doc.pop("start"))),
+    ("ack: missing expiry", "ack-request", mutate("ack-request.json", lambda doc: doc.pop("expiry"))),
+    ("ack: short sig", "ack-request", mutate("ack-request.json", lambda doc: doc.update(sig="AAAA"))),
+    ("wallet: no indicator", "wallet", {
+        "pubkey": "dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z",
+        "issuer": "shop.example",
+        "start": 1,
+        "expiry": 2,
+        "payload": {},
+        "sig": "A" * 128,
+    }),
+    ("certificate: top-level reqid", "certificate", with_reqid("certificate.design-doc.json")),
+    ("envelope: top-level reqid", "signed-object", with_reqid("certificate.design-doc.json")),
+]
+for label, type_name, doc in NEGATIVE:
+    check(label, type_name + ".schema.json", doc, False)
+
+print("\nFAILURES:", FAILS)
+sys.exit(1 if FAILS else 0)

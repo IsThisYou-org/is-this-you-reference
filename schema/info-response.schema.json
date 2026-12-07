@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "info-response.schema.json",
+  "type": "object",
+  "required": [
+    "pubkey",
+    "issuer",
+    "start",
+    "expiry",
+    "payload",
+    "sig"
+  ],
+  "properties": {
+    "pubkey": {
+      "$ref": "common.schema.json#/$defs/id4x8"
+    },
+    "issuer": {
+      "$ref": "common.schema.json#/$defs/domainName"
+    },
+    "start": {
+      "$ref": "common.schema.json#/$defs/startTime"
+    },
+    "expiry": {
+      "$ref": "common.schema.json#/$defs/unixTime"
+    },
+    "payload": {
+      "description": "Exactly qry (the info-request payload being answered) and info (the attribute values). Closed.",
+      "type": "object",
+      "required": [
+        "qry",
+        "info"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "qry": {
+          "$ref": "common.schema.json#/$defs/infoRequestPayload"
+        },
+        "info": {
+          "description": "Requested attribute values keyed by LDAP name. Values are strings. Each value must be one the request asked for (cross-field, not expressible).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "alg": {
+      "$ref": "common.schema.json#/$defs/signedObjectAlg"
+    },
+    "sig": {
+      "$ref": "common.schema.json#/$defs/sig"
+    },
+    "api": false
+  },
+  "additionalProperties": false,
+  "title": "Info response (attestation)",
+  "description": "Attestation answering an info request. payload.qry is the info-request payload being answered. payload.info holds the agreed attribute values, keyed by LDAP name, as strings. The payload has no other fields. There is no certificate and no domain. api is absent."
+}

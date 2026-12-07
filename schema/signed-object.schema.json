@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "signed-object.schema.json",
+  "type": "object",
+  "required": [
+    "pubkey",
+    "issuer",
+    "start",
+    "expiry",
+    "payload",
+    "sig"
+  ],
+  "properties": {
+    "pubkey": {
+      "$ref": "common.schema.json#/$defs/pubkeyName"
+    },
+    "issuer": {
+      "$ref": "common.schema.json#/$defs/domainName"
+    },
+    "start": {
+      "$ref": "common.schema.json#/$defs/startTime"
+    },
+    "expiry": {
+      "$ref": "common.schema.json#/$defs/unixTime"
+    },
+    "payload": {
+      "type": "object"
+    },
+    "alg": {
+      "$ref": "common.schema.json#/$defs/signedObjectAlg"
+    },
+    "sig": {
+      "$ref": "common.schema.json#/$defs/sig"
+    },
+    "api": {
+      "$ref": "common.schema.json#/$defs/apiLabel"
+    }
+  },
+  "additionalProperties": false,
+  "title": "Signed Object (envelope)",
+  "description": "Common top-level fields of every Signed Object. sig is the only property outside the signed content. There is no type or version field and no top-level reqid; the type is identified by the payload contents. pubkey uniqueness identifies the object. Formats evolve backwards-compatibly."
+}

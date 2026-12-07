@@ -1,0 +1,323 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "title": "Is this you: common definitions",
+  "description": "Shared definitions. Compact-form rule: Signed Objects omit anything implied, so these patterns reject long forms (no scheme prefixes, no trailing dots, no absolute key names). Signatures are ES384.",
+  "$defs": {
+    "unixTime": {
+      "description": "Unix time in seconds.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "startTime": {
+      "description": "Unix time in seconds. Fits the unsigned 32-bit time that the 4x8 names encode.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "id4x8": {
+      "description": "4x8 time-encoded id: four hyphen-separated blocks of 8 characters from 0-9a-z. Used for a single-label pool key (pubkey). Cross-check (decoded time equals start) is not expressible in JSON Schema.",
+      "type": "string",
+      "pattern": "^[0-9a-z]{8}(-[0-9a-z]{8}){3}$"
+    },
+    "relativeName": {
+      "description": "Relative label sequence: letters, digits, hyphens; labels 1-63 chars; no trailing dot, no scheme, no path. Never absolute.",
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+    },
+    "pubkeyName": {
+      "description": "Key name, always relative: first label is a 4x8 id, then zero or more labels (for example <4x8>.iss1). The key FQDN is pubkey + '.' + issuer. A trailing dot is not valid. That the name does not repeat the issuer is a cross-field rule JSON Schema cannot express.",
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^[0-9a-z]{8}(-[0-9a-z]{8}){3}(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+    },
+    "domainName": {
+      "description": "ASCII (punycode) domain name, letters/digits/hyphens, labels 1-63, at most 253 chars. No trailing dot; a trailing dot is not given any meaning and is rejected. Canonical IDNA round-trip is checked by the issuer, not by this schema.",
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+    },
+    "apiLabel": {
+      "description": "Signed Object `api`: a host name relative to `issuer` (url is https:// + api + '.' + issuer, implied and never written). No scheme, no path, no trailing dot.",
+      "$ref": "#/$defs/relativeName"
+    },
+    "apiIssuerInput": {
+      "description": "Issuer request `api` (a field the issuer owns). Input may carry an implied prefix (`https://`) or a dotted host; the issuer normalises it before signing. The signed cert then uses apiLabel.",
+      "type": "string",
+      "maxLength": 262,
+      "pattern": "^(https://)?[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$"
+    },
+    "submitHost": {
+      "description": "Response API endpoint inside a payload (`payload.api`): absolute host that receives the response, at least two labels, no scheme (HTTPS is implied), no path, no trailing dot. The site sends it short. The issuer validates it and rejects a long form (for example `https://...`) with a 400; it never rewrites payload.",
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$"
+    },
+    "permitEntry": {
+      "description": "A domain (exact host match) or '*' for any host.",
+      "anyOf": [
+        {
+          "const": "*"
+        },
+        {
+          "$ref": "#/$defs/domainName"
+        }
+      ]
+    },
+    "permit": {
+      "description": "Strict JSON list. A bare string is rejected.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/permitEntry"
+      }
+    },
+    "ageBand": {
+      "enum": [
+        "age_13-15",
+        "age_16-17",
+        "age_18-20",
+        "age_21+"
+      ]
+    },
+    "certTypeItem": {
+      "description": "Short lowercase type name (the registry of names is not defined in the sources). Any item starting `age_` must be one of the four age bands.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_+-]*$",
+      "if": {
+        "pattern": "^age_"
+      },
+      "then": {
+        "$ref": "#/$defs/ageBand"
+      }
+    },
+    "sig": {
+      "description": "Standard base64 of raw r || s (48 + 48 bytes, ES384). Not DER. Not base64url. Length is a multiple of 3, so there is no padding.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]{128}$"
+    },
+    "spkiBase64": {
+      "description": "Standard base64 of a SubjectPublicKeyInfo DER. Not used in request bodies: the issuer generates the cert key.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+    },
+    "signedObjectAlg": {
+      "description": "If present it is signed and is ES384. It carries no information, so it may simply be omitted. ES256 is not used.",
+      "const": "ES384"
+    },
+    "color": {
+      "description": "Display only. Web-style hex RGB, exactly #RRGGBB. The issuer on master still accepts any string (a follow-up is needed).",
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "payloadValue": {
+      "description": "Any JSON value except a non-integer number. No floats; use strings instead.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/payloadValue"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/payloadValue"
+          }
+        }
+      ]
+    },
+    "certPayload": {
+      "description": "Payload of a certificate as issued. `domain`, `until` and a non-empty `cert` list are all mandatory. `ds` is added for signing and removed before issue, so it is never present. Issuer-defined extra fields are allowed. `payload.api`, if present, is a response endpoint without a scheme.",
+      "type": "object",
+      "required": [
+        "domain",
+        "until",
+        "cert"
+      ],
+      "properties": {
+        "domain": {
+          "$ref": "#/$defs/domainName"
+        },
+        "until": {
+          "description": "Contract end, Unix seconds. Top-level expiry never exceeds it. Must be after start (cross-field, not expressible).",
+          "$ref": "#/$defs/unixTime"
+        },
+        "cert": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/certTypeItem"
+          }
+        },
+        "permit": {
+          "$ref": "#/$defs/permit"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "label": {
+          "type": "string"
+        },
+        "api": {
+          "$ref": "#/$defs/submitHost"
+        },
+        "ds": false,
+        "req": false
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/payloadValue"
+      }
+    },
+    "issuerPayload": {
+      "description": "Payload of an object the issuer signs, copied unchanged and never normalised. Conditional: a non-empty `cert` list makes it a cert, so `domain` and `until` become required and `permit` is allowed. An absent or empty `cert` list is not a cert: `until` is optional, `permit` is not used. `domain` is not required without a cert list (an info request does not yet know the domain).",
+      "type": "object",
+      "properties": {
+        "domain": {
+          "$ref": "#/$defs/domainName"
+        },
+        "until": {
+          "$ref": "#/$defs/unixTime"
+        },
+        "cert": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/certTypeItem"
+          }
+        },
+        "permit": {
+          "$ref": "#/$defs/permit"
+        },
+        "color": {
+          "$ref": "#/$defs/color"
+        },
+        "label": {
+          "type": "string"
+        },
+        "api": {
+          "$ref": "#/$defs/submitHost"
+        },
+        "ds": false,
+        "req": false
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/payloadValue"
+      },
+      "if": {
+        "required": [
+          "cert"
+        ],
+        "properties": {
+          "cert": {
+            "type": "array",
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "domain",
+          "until"
+        ]
+      },
+      "else": {
+        "properties": {
+          "permit": false
+        }
+      }
+    },
+    "certChallengePayload": {
+      "description": "Certificate challenge payload (site to phone). `req` is the type list wanted and mirrors `cert`. `api`, when present, is the response endpoint without a scheme.",
+      "type": "object",
+      "required": [
+        "req"
+      ],
+      "properties": {
+        "req": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/certTypeItem"
+          }
+        },
+        "cert": false,
+        "api": {
+          "$ref": "#/$defs/submitHost"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/payloadValue"
+      }
+    },
+    "infoRequestPayload": {
+      "description": "Info challenge payload. must/opt are LDAP / inetOrgPerson attribute names. `terms` is a URL only, no hash. `api` (required) is the response endpoint, without a scheme. There is no `domain`.",
+      "type": "object",
+      "required": [
+        "req",
+        "api"
+      ],
+      "properties": {
+        "req": {
+          "const": "info"
+        },
+        "api": {
+          "$ref": "#/$defs/submitHost"
+        },
+        "must": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "opt": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "terms": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "errorCode": {
+      "enum": [
+        "unsupported_alg",
+        "lifetime_out_of_range",
+        "missing_domain",
+        "missing_until",
+        "bad_domain",
+        "domain_not_signed",
+        "dnssec_bogus",
+        "contract_expired",
+        "trailing_dot",
+        "not_a_list",
+        "not_our_cert",
+        "cert_key_invalid",
+        "user_key_not_signed",
+        "bad_signature",
+        "ack_unknown",
+        "ack_late",
+        "lookup_unavailable",
+        "bad_request",
+        "payload_too_large"
+      ]
+    }
+  }
+}

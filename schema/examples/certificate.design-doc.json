@@ -1,0 +1,19 @@
+{
+  "api": "certs",
+  "expiry": 1803830400,
+  "issuer": "iss1.example.com",
+  "payload": {
+    "acct": "1084",
+    "cert": [
+      "login",
+      "2fa"
+    ],
+    "color": "#1a73e8",
+    "domain": "james.isthisyou.me",
+    "label": "Acme staff",
+    "until": 1827590400
+  },
+  "pubkey": "dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z",
+  "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "start": 1796054400
+}

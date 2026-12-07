@@ -1,0 +1,32 @@
+{
+  "expiry": 1796054700,
+  "issuer": "james.isthisyou.me",
+  "payload": {
+    "cert": {
+      "api": "certs",
+      "expiry": 1803830400,
+      "issuer": "iss1.example.com",
+      "payload": {
+        "acct": "1084",
+        "cert": [
+          "login",
+          "2fa"
+        ],
+        "domain": "james.isthisyou.me",
+        "until": 1827590400
+      },
+      "pubkey": "dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z",
+      "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "start": 1796054400
+    },
+    "qry": {
+      "req": [
+        "login",
+        "2fa"
+      ]
+    }
+  },
+  "pubkey": "jf6jxzla-2d441p00-pi14v5so-6yf72q98",
+  "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "start": 1796054400
+}

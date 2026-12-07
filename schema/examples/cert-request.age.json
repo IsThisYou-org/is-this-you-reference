@@ -1,0 +1,15 @@
+{
+  "lifetime": 3600,
+  "payload": {
+    "domain": "shop.example",
+    "until": 1893456000,
+    "cert": [
+      "age_18-20"
+    ],
+    "permit": [
+      "*"
+    ],
+    "color": "#336699",
+    "label": "Age"
+  }
+}

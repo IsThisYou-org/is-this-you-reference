@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "issuer-error.schema.json",
+  "title": "Issuer: error body",
+  "type": "object",
+  "required": [
+    "error",
+    "message"
+  ],
+  "properties": {
+    "error": {
+      "$ref": "common.schema.json#/$defs/errorCode"
+    },
+    "message": {
+      "type": "string"
+    }
+  }
+}
