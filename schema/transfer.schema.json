@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "transfer.schema.json",
+  "type": "object",
+  "required": [
+    "pubkey",
+    "issuer",
+    "start",
+    "expiry",
+    "payload",
+    "sig"
+  ],
+  "properties": {
+    "pubkey": {
+      "$ref": "common.schema.json#/$defs/pubkeyName"
+    },
+    "issuer": {
+      "$ref": "common.schema.json#/$defs/domainName"
+    },
+    "start": {
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
+      "$ref": "common.schema.json#/$defs/startTime"
+    },
+    "expiry": {
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
+      "$ref": "common.schema.json#/$defs/unixTime"
+    },
+    "payload": {
+      "description": "TBD: payload fields are not yet specified. The indicator field is reserved so the type can be recognised; its value and any other fields are not further validated. See Open items, Future: Wallet, payment, transfer and browser QR payloads.",
+      "type": "object",
+      "required": [
+        "transfer"
+      ],
+      "properties": {
+        "transfer": true
+      },
+      "additionalProperties": true
+    },
+    "alg": {
+      "$ref": "common.schema.json#/$defs/signedObjectAlg"
+    },
+    "sig": {
+      "$ref": "common.schema.json#/$defs/sig"
+    },
+    "api": false
+  },
+  "additionalProperties": false,
+  "title": "Transfer request QR (TBD)",
+  "description": "Placeholder. New phone shows it, old phone scans. Payload fields are to be determined. Type is identified by payload.transfer. Not validated beyond being an object that carries that indicator."
+}

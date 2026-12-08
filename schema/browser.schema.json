@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "browser.schema.json",
+  "type": "object",
+  "required": [
+    "pubkey",
+    "issuer",
+    "start",
+    "expiry",
+    "payload",
+    "sig"
+  ],
+  "properties": {
+    "pubkey": {
+      "$ref": "common.schema.json#/$defs/pubkeyName"
+    },
+    "issuer": {
+      "$ref": "common.schema.json#/$defs/domainName"
+    },
+    "start": {
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
+      "$ref": "common.schema.json#/$defs/startTime"
+    },
+    "expiry": {
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
+      "$ref": "common.schema.json#/$defs/unixTime"
+    },
+    "payload": {
+      "description": "TBD: payload fields are not yet specified. The indicator field is reserved so the type can be recognised; its value and any other fields are not further validated. See Open items, Future: Wallet, payment, transfer and browser QR payloads.",
+      "type": "object",
+      "required": [
+        "browser"
+      ],
+      "properties": {
+        "browser": true
+      },
+      "additionalProperties": true
+    },
+    "alg": {
+      "$ref": "common.schema.json#/$defs/signedObjectAlg"
+    },
+    "sig": {
+      "$ref": "common.schema.json#/$defs/sig"
+    },
+    "api": false
+  },
+  "additionalProperties": false,
+  "title": "Browser extension pairing QR (TBD)",
+  "description": "Placeholder. Pairing QR for the browser extension, which was planned for the MVP; the payload will be needed first. Payload fields are to be determined. Type is identified by payload.browser. Not validated beyond being an object that carries that indicator."
+}

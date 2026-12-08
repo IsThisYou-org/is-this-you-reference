@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "certificate.schema.json",
+  "type": "object",
+  "required": [
+    "pubkey",
+    "issuer",
+    "start",
+    "expiry",
+    "payload",
+    "sig",
+    "api"
+  ],
+  "properties": {
+    "pubkey": {
+      "$ref": "common.schema.json#/$defs/pubkeyName"
+    },
+    "issuer": {
+      "$ref": "common.schema.json#/$defs/domainName"
+    },
+    "start": {
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
+      "$ref": "common.schema.json#/$defs/startTime"
+    },
+    "expiry": {
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
+      "$ref": "common.schema.json#/$defs/unixTime"
+    },
+    "payload": {
+      "$ref": "common.schema.json#/$defs/certPayload"
+    },
+    "alg": {
+      "$ref": "common.schema.json#/$defs/signedObjectAlg"
+    },
+    "sig": {
+      "$ref": "common.schema.json#/$defs/sig"
+    },
+    "api": {
+      "$ref": "common.schema.json#/$defs/apiLabel"
+    }
+  },
+  "additionalProperties": false,
+  "title": "Certificate",
+  "description": "A Signed Object whose payload.cert is a non-empty type-name list together with payload.until and payload.domain, as issued (ds absent, issuer's sig present). until and that type-name list come together. until, start and expiry are Unix time integers, seconds since 1970-01-01 UTC. The issuer generates a fresh single-use P-384 key for every cert it signs (issue and refresh), signs with it, and discards the private key. The phone never sends a cert key. Only certificates can be refreshed. There is no top-level reqid. alg, if present, is ES384."
+}

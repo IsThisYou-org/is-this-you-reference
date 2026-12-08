@@ -1,0 +1,18 @@
+{
+  "pubkey": "dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z.iss1",
+  "issuer": "example.com",
+  "api": "api",
+  "start": 1700000000,
+  "expiry": 1700086400,
+  "payload": {
+    "domain": "shop.example",
+    "until": 1893456000,
+    "cert": [
+      "age_18-20"
+    ],
+    "permit": [
+      "*"
+    ]
+  },
+  "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+}

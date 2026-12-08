@@ -1,0 +1,19 @@
+{
+  "expiry": 1796054700,
+  "issuer": "example.com",
+  "payload": {
+    "must": [
+      "cn",
+      "mail"
+    ],
+    "opt": [
+      "telephoneNumber"
+    ],
+    "req": "info",
+    "terms": "https://example.com/terms",
+    "api": "example.com"
+  },
+  "pubkey": "dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z.iss1",
+  "sig": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "start": 1796054400
+}

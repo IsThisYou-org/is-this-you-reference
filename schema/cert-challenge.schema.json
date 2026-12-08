@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cert-challenge.schema.json",
+  "type": "object",
+  "required": [
+    "pubkey",
+    "issuer",
+    "start",
+    "expiry",
+    "payload",
+    "sig"
+  ],
+  "properties": {
+    "pubkey": {
+      "$ref": "common.schema.json#/$defs/pubkeyName"
+    },
+    "issuer": {
+      "$ref": "common.schema.json#/$defs/domainName"
+    },
+    "start": {
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
+      "$ref": "common.schema.json#/$defs/startTime"
+    },
+    "expiry": {
+      "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
+      "$ref": "common.schema.json#/$defs/unixTime"
+    },
+    "payload": {
+      "$ref": "common.schema.json#/$defs/certChallengePayload"
+    },
+    "alg": {
+      "$ref": "common.schema.json#/$defs/signedObjectAlg"
+    },
+    "sig": {
+      "$ref": "common.schema.json#/$defs/sig"
+    },
+    "api": false
+  },
+  "additionalProperties": false,
+  "title": "Certificate challenge",
+  "description": "Site-to-phone request for a certificate. There is no top-level reqid; a site's own request id, if any, lives in the payload under any name. payload.api, when present, is the response endpoint without a scheme (required for a permit * certificate; cross-object, not expressible). Top-level api is not used. Type is identified by payload.req, not by a type or version field."
+}
