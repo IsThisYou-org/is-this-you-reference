@@ -44,6 +44,11 @@
     },
     "api": false
   },
+  "allOf": [
+    {
+      "$ref": "common.schema.json#/$defs/algMatchesSig"
+    }
+  ],
   "additionalProperties": false,
   "title": "Wallet QR (TBD)",
   "description": "Placeholder. A WALLET record as a QR. Payload fields are to be determined. Type is identified by payload.wallet. Not validated beyond being an object that carries that indicator."

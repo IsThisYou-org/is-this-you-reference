@@ -17,6 +17,11 @@ from referencing import Registry, Resource
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAILS = 0
 
+# Unpadded standard base64 of raw r||s (alphabet A-Za-z0-9+/).
+# ES256 is 64 bytes, 86 characters. ES384 is 96 bytes, 128 characters.
+SIG_ES256 = "A" * 86
+SIG_ES384 = "A" * 128
+
 
 def load_json(path):
     with open(path, encoding="utf-8") as handle:
@@ -65,6 +70,45 @@ def until_with_empty_cert_list(doc):
     doc["payload"].pop("permit", None)
 
 
+def omitted_alg_es384_sig(doc):
+    doc.pop("alg", None)
+    doc["sig"] = SIG_ES384
+
+
+def omitted_alg_es256_sig(doc):
+    doc.pop("alg", None)
+    doc["sig"] = SIG_ES256
+
+
+def attestation_es256_around_es384(doc):
+    doc["alg"] = "ES256"
+    doc["sig"] = SIG_ES256
+    doc["payload"]["cert"]["alg"] = "ES384"
+    doc["payload"]["cert"]["sig"] = SIG_ES384
+
+
+def attestation_es384_around_es256(doc):
+    doc["alg"] = "ES384"
+    doc["sig"] = SIG_ES384
+    doc["payload"]["cert"]["alg"] = "ES256"
+    doc["payload"]["cert"]["sig"] = SIG_ES256
+
+
+def nested_cert_length_mismatch(doc):
+    doc["payload"]["cert"]["alg"] = "ES384"
+    doc["payload"]["cert"]["sig"] = SIG_ES256
+
+
+def es256_standard_alphabet(doc):
+    doc["alg"] = "ES256"
+    doc["sig"] = "+/" + ("A" * 84)
+
+
+def es256_base64url_alphabet(doc):
+    doc["alg"] = "ES256"
+    doc["sig"] = "-_" + ("A" * 84)
+
+
 SCHEMAS = {os.path.basename(path): load_json(path) for path in sorted(glob.glob(os.path.join(HERE, "*.schema.json")))}
 REGISTRY = Registry().with_resources([(name, Resource.from_contents(schema)) for name, schema in SCHEMAS.items()])
 
@@ -110,7 +154,8 @@ for type_name, field in (("wallet", "wallet"), ("payme", "payme"), ("transfer", 
                 "tbd": True
             }
         },
-        "sig": "A" * 128,
+        "alg": "ES256",
+        "sig": SIG_ES256,
     }
     check(type_name + " TBD placeholder", type_name + ".schema.json", placeholder, True)
     check(type_name + " via signed-object-any", "signed-object-any.schema.json", placeholder, True)
@@ -163,9 +208,31 @@ check(
 check(
     "certificate: alg ES384 is allowed",
     "certificate.schema.json",
-    {
-        **example("certificate.issuer-openapi.json"), "alg": "ES384"
-    },
+    example("certificate.issuer-openapi.json"),
+    True,
+)
+check(
+    "certificate: omitted alg means ES256",
+    "certificate.schema.json",
+    mutate("certificate.design-doc.json", omitted_alg_es256_sig),
+    True,
+)
+check(
+    "certificate: ES256 standard base64 alphabet",
+    "certificate.schema.json",
+    mutate("certificate.design-doc.json", es256_standard_alphabet),
+    True,
+)
+check(
+    "attestation: ES256 wrapping an ES384 cert",
+    "attestation.schema.json",
+    mutate("attestation.design-doc.json", attestation_es256_around_es384),
+    True,
+)
+check(
+    "attestation: ES384 wrapping an ES256 cert",
+    "attestation.schema.json",
+    mutate("attestation.design-doc.json", attestation_es384_around_es256),
     True,
 )
 
@@ -217,8 +284,18 @@ NEGATIVE = [
     ("certificate: no sig", "certificate", mutate("certificate.issuer-openapi.json", lambda doc: doc.pop("sig"))),
     ("certificate: short sig", "certificate",
      mutate("certificate.issuer-openapi.json", lambda doc: doc.update(sig="AAAA"))),
-    ("certificate: alg ES256", "certificate",
-     mutate("certificate.issuer-openapi.json", lambda doc: doc.update(alg="ES256"))),
+    ("certificate: ES256 alg with ES384 sig", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc.update(sig=SIG_ES384))),
+    ("certificate: ES384 alg with ES256 sig", "certificate",
+     mutate("certificate.issuer-openapi.json", lambda doc: doc.update(sig=SIG_ES256))),
+    ("certificate: omitted alg with ES384 sig", "certificate",
+     mutate("certificate.design-doc.json", omitted_alg_es384_sig)),
+    ("certificate: alg ES512", "certificate", mutate("certificate.design-doc.json",
+                                                     lambda doc: doc.update(alg="ES512"))),
+    ("certificate: ES256 base64url alphabet", "certificate",
+     mutate("certificate.design-doc.json", es256_base64url_alphabet)),
+    ("attestation: ES384 cert with an ES256 sig", "attestation",
+     mutate("attestation.design-doc.json", nested_cert_length_mismatch)),
     ("attestation: api present", "attestation",
      mutate("attestation.design-doc.json", lambda doc: doc.update(api="certs"))),
     ("attestation: top-level reqid", "attestation", with_reqid("attestation.design-doc.json")),
@@ -271,7 +348,8 @@ NEGATIVE = [
         "start": 1,
         "expiry": 2,
         "payload": {},
-        "sig": "A" * 128,
+        "alg": "ES256",
+        "sig": SIG_ES256,
     }),
     ("certificate: top-level reqid", "certificate", with_reqid("certificate.design-doc.json")),
     ("envelope: top-level reqid", "signed-object", with_reqid("certificate.design-doc.json")),

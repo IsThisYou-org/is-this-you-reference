@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "unsigned-object.schema.json",
   "title": "Issuer: signed response (201)",
-  "description": "Issue and refresh response. The issuer has already signed it (sig is the issuer's ES384 signature). A cert when payload.cert is a non-empty list. The filename is historical.",
+  "description": "Issue and refresh response. The issuer has already signed it (sig is the issuer's signature, ES256 by default or ES384). A cert when payload.cert is a non-empty list. The filename is historical.",
   "type": "object",
   "required": [
     "pubkey",
@@ -41,5 +41,10 @@
     "alg": {
       "$ref": "common.schema.json#/$defs/signedObjectAlg"
     }
-  }
+  },
+  "allOf": [
+    {
+      "$ref": "common.schema.json#/$defs/algMatchesSig"
+    }
+  ]
 }
