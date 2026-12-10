@@ -44,6 +44,11 @@
     },
     "api": false
   },
+  "allOf": [
+    {
+      "$ref": "common.schema.json#/$defs/algMatchesSig"
+    }
+  ],
   "additionalProperties": false,
   "title": "Transfer request QR (TBD)",
   "description": "Placeholder. New phone shows it, old phone scans. Payload fields are to be determined. Type is identified by payload.transfer. Not validated beyond being an object that carries that indicator."

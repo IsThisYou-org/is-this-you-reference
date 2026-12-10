@@ -1,8 +1,8 @@
 # Possible size savings (suggestions only; the agreed formats are unchanged)
 
 1. `start` repeats the time already encoded in the 4x8 `pubkey`. Verifiers must check the two match.
-2. `alg` is fixed to `ES384`, so it adds about 14 bytes and tells the reader nothing. It can simply be omitted (the schema allows that).
-3. `sig` is now agreed as ES384 standard base64: 128 characters (no padding at this length), against 86 for ES256 as unpadded base64url. Suggestion only; the agreed format is unchanged.
+2. `alg` may be omitted, and that means ES256. An ES384 signature has to include `alg`, because the signature length would not match otherwise.
+3. `sig` is unpadded standard base64 of raw r||s: 86 characters for ES256 (64 bytes) and 128 characters for ES384 (96 bytes). ES256 is the shorter default.
 4. The 4x8 ids are 35 characters each (3 hyphens). `pubkey` carries the same 32-bit time as `start`.
 5. An attestation embeds the whole certificate. Its `issuer`, `api`, `pubkey`, `domain` and `until` are all repeated, and the attestation's own `issuer` equals the cert's `payload.domain`.
 6. `payload.qry` echoes the challenge payload the site already holds.
