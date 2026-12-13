@@ -44,6 +44,11 @@
     },
     "api": false
   },
+  "allOf": [
+    {
+      "$ref": "common.schema.json#/$defs/algMatchesSig"
+    }
+  ],
   "additionalProperties": false,
   "title": "Pay-me QR (TBD)",
   "description": "Placeholder. Signed form of a pay-me QR. Payload fields are to be determined. Type is identified by payload.payme. Not validated beyond being an object that carries that indicator."

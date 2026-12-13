@@ -49,6 +49,11 @@
     },
     "api": false
   },
+  "allOf": [
+    {
+      "$ref": "common.schema.json#/$defs/algMatchesSig"
+    }
+  ],
   "additionalProperties": false,
   "title": "Attestation (certificate presentation)",
   "description": "Short-lived response signed by a single-use pool key under the user's domain. payload.cert is the full certificate as issued (not a list of type names). payload.qry is the payload of the challenge being answered. api is absent."

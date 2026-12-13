@@ -36,6 +36,11 @@
     },
     "api": false
   },
+  "allOf": [
+    {
+      "$ref": "common.schema.json#/$defs/algMatchesSig"
+    }
+  ],
   "additionalProperties": false,
   "title": "Info request",
   "description": "Site-to-phone request for LDAP-named attributes (req: info). payload.api is required and is the response endpoint, without a scheme. There is no domain (the user has not chosen one yet). Top-level api is not used. Type is identified by payload.req, not by a type or version field."

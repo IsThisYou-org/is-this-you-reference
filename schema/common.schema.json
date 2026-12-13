@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "common.schema.json",
   "title": "Is this you: common definitions",
-  "description": "Shared definitions. Compact-form rule: Signed Objects omit anything implied, so these patterns reject long forms (no scheme prefixes, no trailing dots, no absolute key names). Signatures are ES384.",
+  "description": "Shared definitions. Compact-form rule: Signed Objects omit anything implied, so these patterns reject long forms (no scheme prefixes, no trailing dots, no absolute key names). Signatures are ES256 (the default) or ES384.",
   "$defs": {
     "unixTime": {
       "description": "Unix time as an integer: seconds since 1970-01-01 UTC.",
@@ -92,7 +92,17 @@
       }
     },
     "sig": {
-      "description": "Standard base64 of raw r || s (48 + 48 bytes, ES384). Not DER. Not base64url. Length is a multiple of 3, so there is no padding.",
+      "description": "Unpadded standard base64 of raw r || s. Not DER. Not base64url. 86 characters for ES256 (32 + 32 bytes) or 128 characters for ES384 (48 + 48 bytes). The length must match alg.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]{86}$|^[A-Za-z0-9+/]{128}$"
+    },
+    "sigES256": {
+      "description": "Unpadded standard base64 of raw r || s for ES256: 32 + 32 bytes, 86 characters. Not DER. Not base64url.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9+/]{86}$"
+    },
+    "sigES384": {
+      "description": "Unpadded standard base64 of raw r || s for ES384: 48 + 48 bytes, 128 characters. Not DER. Not base64url.",
       "type": "string",
       "pattern": "^[A-Za-z0-9+/]{128}$"
     },
@@ -102,8 +112,70 @@
       "pattern": "^[A-Za-z0-9+/]+={0,2}$"
     },
     "signedObjectAlg": {
-      "description": "If present it is signed and is ES384. It carries no information, so it may simply be omitted. ES256 is not used.",
-      "const": "ES384"
+      "description": "ES256 (P-256) or ES384 (P-384). ES256 is the default when alg is omitted. Any other value is rejected.",
+      "enum": [
+        "ES256",
+        "ES384"
+      ]
+    },
+    "algMatchesSig": {
+      "description": "sig length follows alg. ES256, and an omitted alg, takes the 86-character signature. ES384 takes the 128-character signature.",
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "alg"
+            ],
+            "properties": {
+              "alg": {
+                "const": "ES256"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sig": {
+                "$ref": "#/$defs/sigES256"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "alg"
+            ],
+            "properties": {
+              "alg": {
+                "const": "ES384"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sig": {
+                "$ref": "#/$defs/sigES384"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "not": {
+              "required": [
+                "alg"
+              ]
+            }
+          },
+          "then": {
+            "properties": {
+              "sig": {
+                "$ref": "#/$defs/sigES256"
+              }
+            }
+          }
+        }
+      ]
     },
     "color": {
       "description": "Display only. Web-style hex RGB, exactly #RRGGBB. The issuer on master still accepts any string (a follow-up is needed).",

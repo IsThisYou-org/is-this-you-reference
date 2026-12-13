@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "cert-request.schema.json",
   "title": "Issuer: cert request (POST /v1/certs)",
-  "description": "Plain JSON sent to the issuer, not a Signed Object. There is no key field: the issuer generates a fresh single-use P-384 key, signs the object, and discards the private key. payload is copied unchanged, never normalised. api and lifetime are issuer-owned input and are normalised or consumed before signing. Default lifetime when omitted: 90 days with a non-empty cert list, otherwise 1 hour (config).",
+  "description": "Plain JSON sent to the issuer, not a Signed Object. There is no key field: the issuer generates a fresh single-use key (P-256 by default, or P-384), signs the object, and discards the private key. payload is copied unchanged, never normalised. api and lifetime are issuer-owned input and are normalised or consumed before signing. Default lifetime when omitted: 90 days with a non-empty cert list, otherwise 1 hour (config).",
   "type": "object",
   "required": [
     "payload"
