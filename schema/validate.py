@@ -335,6 +335,62 @@ check(
     mutate("refresh-request.json", lambda doc: doc["payload"].pop("lifetime")),
     True,
 )
+check(
+    "certificate: permit exact host",
+    "certificate.schema.json",
+    mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["example.com"])),
+    True,
+)
+check(
+    "certificate: permit dns wildcard",
+    "certificate.schema.json",
+    mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["*.example.com"])),
+    True,
+)
+check(
+    "certificate: permit deep wildcard base",
+    "certificate.schema.json",
+    mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["*.abc.xyz.example.com"])),
+    True,
+)
+check(
+    "certificate: permit star, exact, and wildcard",
+    "certificate.schema.json",
+    mutate("certificate.design-doc.json",
+           lambda doc: doc["payload"].update(permit=["*", "example.com", "*.example.com"])),
+    True,
+)
+check(
+    "certificate: show_on omitted",
+    "certificate.schema.json",
+    example("certificate.design-doc.json"),
+    True,
+)
+check(
+    "certificate: show_on exact and wildcard",
+    "certificate.schema.json",
+    mutate("certificate.design-doc.json",
+           lambda doc: doc["payload"].update(show_on=["www.example.com", "*.example.com"])),
+    True,
+)
+check(
+    "cert-request: permit exact and wildcard",
+    "cert-request.schema.json",
+    mutate("cert-request.age.json", lambda doc: doc["payload"].update(permit=["shop.example", "*.shop.example"])),
+    True,
+)
+check(
+    "cert-request: show_on host list",
+    "cert-request.schema.json",
+    mutate("cert-request.age.json", lambda doc: doc["payload"].update(show_on=["*.shop.example"])),
+    True,
+)
+check(
+    "unsigned-object: show_on wildcard",
+    "unsigned-object.schema.json",
+    mutate("certificate.issuer-openapi.json", lambda doc: doc["payload"].update(show_on=["*.shop.example"])),
+    True,
+)
 for code, message in (
     ("bad_api", "api is not a single label or a full host name"),
     ("bad_reply", "reply must be a full host name with no scheme"),
@@ -532,6 +588,30 @@ NEGATIVE = [
      mutate("revoke-request.json", lambda doc: doc["payload"].update(action="refresh"))),
     ("any: action nope", "signed-object-any",
      mutate("revoke-request.json", lambda doc: doc["payload"].update(action="nope"))),
+    ("certificate: permit missing dot after star", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["*example.com"]))),
+    ("certificate: permit mid-name wildcard", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["www.*.example.com"]))),
+    ("certificate: permit trailing dot", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["example.com."]))),
+    ("certificate: permit wildcard trailing dot", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["*.example.com."]))),
+    ("certificate: permit with port", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["example.com:443"]))),
+    ("certificate: permit wildcard with port", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["*.example.com:443"]))),
+    ("certificate: permit with scheme", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["https://example.com"]))),
+    ("certificate: permit bare star-dot", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["*."]))),
+    ("certificate: show_on bare string", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(show_on="example.com"))),
+    ("certificate: show_on glued wildcard", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(show_on=["*example.com"]))),
+    ("cert-request: show_on without cert list", "cert-request",
+     mutate("cert-request.no-cert.json", lambda doc: doc["payload"].update(show_on=["example.com"]))),
+    ("cert-request: permit wildcard without cert list", "cert-request",
+     mutate("cert-request.no-cert.json", lambda doc: doc["payload"].update(permit=["*.shop.example"]))),
     ("issuer-error: unknown code", "issuer-error", {
         "error": "nope",
         "message": "api is not a host name"
