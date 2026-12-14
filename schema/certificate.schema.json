@@ -37,7 +37,8 @@
     },
     "api": {
       "$ref": "common.schema.json#/$defs/apiLabel"
-    }
+    },
+    "reply": false
   },
   "allOf": [
     {
@@ -46,5 +47,5 @@
   ],
   "additionalProperties": false,
   "title": "Certificate",
-  "description": "A Signed Object whose payload.cert is a non-empty type-name list together with payload.until and payload.domain, as issued (ds absent, issuer's sig present). until and that type-name list come together. until, start and expiry are Unix time integers, seconds since 1970-01-01 UTC. The issuer generates a fresh single-use key for every cert it signs (issue and refresh), P-256 by default or P-384, signs with it, and discards the private key. The phone never sends a cert key. Only certificates can be refreshed. There is no top-level reqid. alg is ES256 or ES384; omitted alg means ES256, and sig length matches."
+  "description": "A Signed Object whose payload.cert is a non-empty type-name list together with payload.until and payload.domain, as issued (ds absent, issuer's sig present). until and that type-name list come together. until, start and expiry are Unix time integers, seconds since 1970-01-01 UTC. The issuer generates a fresh single-use key for every cert it signs (issue and refresh), P-256 by default or P-384, signs with it, and discards the private key. The phone never sends a cert key. Only certificates can be refreshed. Top-level api is set by the issuer from its config and is used for refresh and revoke: a single label (host <label>.<issuer>, default api) or a dotted full host name. A client cannot set it. payload.reply, if present, is the response endpoint. There is no top-level reply or reqid. alg is ES256 or ES384; omitted alg means ES256, and sig length matches."
 }

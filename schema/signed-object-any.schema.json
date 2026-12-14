@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "signed-object-any.schema.json",
   "title": "Any uniquely identified Signed Object",
-  "description": "Exactly one per-type schema must match. Types are identified by payload contents. An attestation's payload.cert is the full certificate and its payload.qry is the challenge payload, so it does not match a certificate (whose payload.cert is a list of type names). Ack, refresh (when lifetime is omitted) and revoke share a payload shape (payload.cert is the certificate object) and are not included here; they are distinguished by the POST path and validated against their endpoint schemas. A payload with no recognised indicator is rejected.",
+  "description": "Exactly one per-type schema must match. Types are identified by payload contents. An attestation's payload.cert is the full certificate and its payload.qry is the challenge payload, so it does not match a certificate (whose payload.cert is a list of type names). Ack, refresh and revoke each require payload.action (ack, refresh or revoke) together with payload.cert as the certificate, so exactly one of them matches. A missing or mismatched action matches none of them (bad_action). A payload with no recognised indicator is rejected.",
   "oneOf": [
     {
       "$ref": "certificate.schema.json"
@@ -18,6 +18,15 @@
     },
     {
       "$ref": "info-request.schema.json"
+    },
+    {
+      "$ref": "ack-request.schema.json"
+    },
+    {
+      "$ref": "refresh-request.schema.json"
+    },
+    {
+      "$ref": "revoke-request.schema.json"
     },
     {
       "$ref": "wallet.schema.json"

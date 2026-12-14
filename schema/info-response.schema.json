@@ -52,7 +52,8 @@
     "sig": {
       "$ref": "common.schema.json#/$defs/sig"
     },
-    "api": false
+    "api": false,
+    "reply": false
   },
   "allOf": [
     {
@@ -61,5 +62,5 @@
   ],
   "additionalProperties": false,
   "title": "Info response (attestation)",
-  "description": "Attestation answering an info request. payload.qry is the info-request payload being answered. payload.info holds the agreed attribute values, keyed by LDAP name, as strings. The payload has no other fields. There is no certificate and no domain. api is absent."
+  "description": "Attestation answering an info request. payload.qry is the info-request payload being answered, including its reply host. payload.info holds the agreed attribute values, keyed by LDAP name, as strings. The payload has no other fields. There is no certificate and no domain. Top-level api and reply are absent."
 }

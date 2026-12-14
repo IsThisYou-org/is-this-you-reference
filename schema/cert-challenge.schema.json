@@ -34,7 +34,8 @@
     "sig": {
       "$ref": "common.schema.json#/$defs/sig"
     },
-    "api": false
+    "api": false,
+    "reply": false
   },
   "allOf": [
     {
@@ -43,5 +44,5 @@
   ],
   "additionalProperties": false,
   "title": "Certificate challenge",
-  "description": "Site-to-phone request for a certificate. There is no top-level reqid; a site's own request id, if any, lives in the payload under any name. payload.api, when present, is the response endpoint without a scheme (required for a permit * certificate; cross-object, not expressible). Top-level api is not used. Type is identified by payload.req, not by a type or version field."
+  "description": "Site-to-phone request for a certificate. There is no top-level reqid; a site's own request id, if any, lives in the payload under any name. payload.reply, when present, is the response endpoint: a full host name with no scheme (required for a permit * certificate; cross-object, not expressible). A scheme is rejected and not rewritten (bad_reply). Top-level api and reply are not used. Type is identified by payload.req, not by a type or version field."
 }

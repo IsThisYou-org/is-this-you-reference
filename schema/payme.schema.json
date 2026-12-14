@@ -42,7 +42,8 @@
     "sig": {
       "$ref": "common.schema.json#/$defs/sig"
     },
-    "api": false
+    "api": false,
+    "reply": false
   },
   "allOf": [
     {
