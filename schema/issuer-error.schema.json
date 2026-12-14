@@ -12,6 +12,7 @@
       "$ref": "common.schema.json#/$defs/errorCode"
     },
     "message": {
+      "description": "Names the field that failed and says what is wrong with it.",
       "type": "string"
     }
   }

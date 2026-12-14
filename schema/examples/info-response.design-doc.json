@@ -17,7 +17,7 @@
       ],
       "req": "info",
       "terms": "https://example.com/terms",
-      "api": "example.com"
+      "reply": "example.com"
     }
   },
   "pubkey": "jf6jxzla-2d441p00-pi14v5so-6yf72q98",

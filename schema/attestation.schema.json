@@ -47,7 +47,8 @@
     "sig": {
       "$ref": "common.schema.json#/$defs/sig"
     },
-    "api": false
+    "api": false,
+    "reply": false
   },
   "allOf": [
     {
@@ -56,5 +57,5 @@
   ],
   "additionalProperties": false,
   "title": "Attestation (certificate presentation)",
-  "description": "Short-lived response signed by a single-use pool key under the user's domain. payload.cert is the full certificate as issued (not a list of type names). payload.qry is the payload of the challenge being answered. api is absent."
+  "description": "Short-lived response signed by a single-use pool key under the user's domain. payload.cert is the full certificate as issued (not a list of type names). payload.qry is the payload of the challenge being answered. Top-level api and reply are absent."
 }

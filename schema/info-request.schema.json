@@ -34,7 +34,8 @@
     "sig": {
       "$ref": "common.schema.json#/$defs/sig"
     },
-    "api": false
+    "api": false,
+    "reply": false
   },
   "allOf": [
     {
@@ -43,5 +44,5 @@
   ],
   "additionalProperties": false,
   "title": "Info request",
-  "description": "Site-to-phone request for LDAP-named attributes (req: info). payload.api is required and is the response endpoint, without a scheme. There is no domain (the user has not chosen one yet). Top-level api is not used. Type is identified by payload.req, not by a type or version field."
+  "description": "Site-to-phone request for LDAP-named attributes (req: info). payload.reply is required and is the response endpoint: a full host name with no scheme. A scheme is rejected and not rewritten (bad_reply). There is no domain (the user has not chosen one yet). Top-level api and reply are not used. Type is identified by payload.req, not by a type or version field."
 }

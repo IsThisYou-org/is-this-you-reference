@@ -11,4 +11,4 @@
 9. `color` and `label` are display text signed into every cert.
 10. In info requests, LDAP attribute names are long (`telephoneNumber`), and `terms` is a full URL.
 11. Objects go into a URL fragment as base64url of JSON, which adds about a third. `sig` is base64 text inside JSON that is then base64 encoded again, so it is encoded twice.
-12. `payload.api` could be omitted when it equals the issuer's default host.
+12. `payload.reply` is a full host name on a challenge, and the response echoes it again inside `payload.qry`.

@@ -38,7 +38,8 @@ def example(name):
 
 def check(label, schema, doc, ok):
     global FAILS
-    errs = sorted(validator(schema).iter_errors(doc), key=str)
+    compiled = validator(schema) if isinstance(schema, str) else Draft202012Validator(schema, registry=REGISTRY)
+    errs = sorted(compiled.iter_errors(doc), key=str)
     good = (not errs) == ok
     if not good:
         FAILS += 1
@@ -109,6 +110,22 @@ def es256_base64url_alphabet(doc):
     doc["sig"] = "-_" + ("A" * 84)
 
 
+def challenge(payload):
+    return {
+        "pubkey": "dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z.iss1",
+        "issuer": "example.com",
+        "start": 1700000000,
+        "expiry": 1700003600,
+        "payload": payload,
+        "alg": "ES256",
+        "sig": SIG_ES256,
+    }
+
+
+def ref(name):
+    return {"$ref": "common.schema.json#/$defs/" + name}
+
+
 SCHEMAS = {os.path.basename(path): load_json(path) for path in sorted(glob.glob(os.path.join(HERE, "*.schema.json")))}
 REGISTRY = Registry().with_resources([(name, Resource.from_contents(schema)) for name, schema in SCHEMAS.items()])
 
@@ -132,14 +149,19 @@ POSITIVE = [
     ("ack-request.json", "ack-request"),
     ("revoke-request.json", "revoke-request"),
 ]
-ENVELOPE_TYPES = ("certificate", "attestation", "info-request", "info-response")
-PHONE_SIGNED = ("ack-request", "revoke-request", "refresh-request")
+SIGNED_TYPES = (
+    "certificate",
+    "attestation",
+    "info-request",
+    "info-response",
+    "ack-request",
+    "revoke-request",
+    "refresh-request",
+)
 for filename, type_name in POSITIVE:
     check(filename + " as " + type_name, type_name + ".schema.json", example(filename), True)
-    if type_name in ENVELOPE_TYPES:
+    if type_name in SIGNED_TYPES:
         check(filename + " via signed-object-any", "signed-object-any.schema.json", example(filename), True)
-        check(filename + " via signed-object envelope", "signed-object.schema.json", example(filename), True)
-    if type_name in PHONE_SIGNED:
         check(filename + " via signed-object envelope", "signed-object.schema.json", example(filename), True)
 
 # TBD placeholders: an object with only the indicator is enough
@@ -161,11 +183,11 @@ for type_name, field in (("wallet", "wallet"), ("payme", "payme"), ("transfer", 
     check(type_name + " via signed-object-any", "signed-object-any.schema.json", placeholder, True)
 
 check(
-    "cert-request: short payload.api is fine",
+    "cert-request: payload.reply host",
     "cert-request.schema.json",
     {
         **example("cert-request.age.json"), "payload": {
-            **example("cert-request.age.json")["payload"], "api": "shop.example"
+            **example("cert-request.age.json")["payload"], "reply": "shop.example"
         }
     },
     True,
@@ -235,6 +257,98 @@ check(
     mutate("attestation.design-doc.json", attestation_es384_around_es256),
     True,
 )
+check(
+    "apiLabel: single label",
+    ref("apiLabel"),
+    "api",
+    True,
+)
+check(
+    "apiLabel: dotted full host",
+    ref("apiLabel"),
+    "api.example.com",
+    True,
+)
+check(
+    "apiLabel: longer dotted host",
+    ref("apiLabel"),
+    "refresh.api.example.com",
+    True,
+)
+check(
+    "apiIssuerInput: https host",
+    ref("apiIssuerInput"),
+    "https://api.example.com",
+    True,
+)
+check(
+    "apiIssuerInput: https single label",
+    ref("apiIssuerInput"),
+    "https://api",
+    True,
+)
+check(
+    "apiIssuerInput: dotted host",
+    ref("apiIssuerInput"),
+    "api.example.com",
+    True,
+)
+check(
+    "certificate: dotted api host",
+    "certificate.schema.json",
+    mutate("certificate.design-doc.json", lambda doc: doc.update(api="api.example.com")),
+    True,
+)
+check(
+    "certificate: payload.reply host",
+    "certificate.schema.json",
+    mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(reply="shop.example")),
+    True,
+)
+check(
+    "cert-challenge: payload.reply host",
+    "cert-challenge.schema.json",
+    challenge({
+        "req": ["login"],
+        "reply": "shop.example"
+    }),
+    True,
+)
+check(
+    "cert-challenge via signed-object-any",
+    "signed-object-any.schema.json",
+    challenge({
+        "req": ["login"],
+        "reply": "shop.example"
+    }),
+    True,
+)
+check(
+    "refresh: lifetime omitted",
+    "refresh-request.schema.json",
+    mutate("refresh-request.json", lambda doc: doc["payload"].pop("lifetime")),
+    True,
+)
+check(
+    "refresh: lifetime omitted via signed-object-any",
+    "signed-object-any.schema.json",
+    mutate("refresh-request.json", lambda doc: doc["payload"].pop("lifetime")),
+    True,
+)
+for code, message in (
+    ("bad_api", "api is not a single label or a full host name"),
+    ("bad_reply", "reply must be a full host name with no scheme"),
+    ("bad_action", "action must be ack, refresh or revoke"),
+):
+    check(
+        "issuer-error: " + code,
+        "issuer-error.schema.json",
+        {
+            "error": code,
+            "message": message
+        },
+        True,
+    )
 
 NEGATIVE = [
     ("cert-request: cert list but no until", "cert-request",
@@ -299,14 +413,22 @@ NEGATIVE = [
     ("attestation: api present", "attestation",
      mutate("attestation.design-doc.json", lambda doc: doc.update(api="certs"))),
     ("attestation: top-level reqid", "attestation", with_reqid("attestation.design-doc.json")),
-    ("info-request: no payload.api", "info-request",
-     mutate("info-request.design-doc.json", lambda doc: doc["payload"].pop("api"))),
-    ("info-request: payload.api with https://", "info-request",
-     mutate("info-request.design-doc.json", lambda doc: doc["payload"].update(api="https://example.com"))),
-    ("info-request: payload.api with path", "info-request",
-     mutate("info-request.design-doc.json", lambda doc: doc["payload"].update(api="example.com/x"))),
+    ("info-request: no payload.reply", "info-request",
+     mutate("info-request.design-doc.json", lambda doc: doc["payload"].pop("reply"))),
+    ("info-request: payload.reply with https://", "info-request",
+     mutate("info-request.design-doc.json", lambda doc: doc["payload"].update(reply="https://example.com"))),
+    ("info-request: payload.reply with path", "info-request",
+     mutate("info-request.design-doc.json", lambda doc: doc["payload"].update(reply="example.com/x"))),
+    ("info-request: payload.reply single label", "info-request",
+     mutate("info-request.design-doc.json", lambda doc: doc["payload"].update(reply="example"))),
+    ("info-request: payload.reply trailing dot", "info-request",
+     mutate("info-request.design-doc.json", lambda doc: doc["payload"].update(reply="example.com."))),
+    ("info-request: payload.api rejected", "info-request",
+     mutate("info-request.design-doc.json", lambda doc: doc["payload"].update(api="example.com"))),
     ("info-request: top-level api", "info-request",
      mutate("info-request.design-doc.json", lambda doc: doc.update(api="example.com"))),
+    ("info-request: top-level reply", "info-request",
+     mutate("info-request.design-doc.json", lambda doc: doc.update(reply="example.com"))),
     ("info-request: leftover type field", "info-request",
      mutate("info-request.design-doc.json", lambda doc: doc.update(type="info"))),
     ("cert-request: float in payload", "cert-request",
@@ -325,16 +447,22 @@ NEGATIVE = [
      mutate("cert-request.age.json", lambda doc: doc["payload"].update(color="#33669900"))),
     ("certificate: color invalid hex digit", "certificate",
      mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(color="#GG0000"))),
-    ("info-response: echoed qry api with https://", "info-response",
-     mutate("info-response.design-doc.json", lambda doc: doc["payload"]["qry"].update(api="https://example.com"))),
+    ("info-response: echoed qry reply with https://", "info-response",
+     mutate("info-response.design-doc.json", lambda doc: doc["payload"]["qry"].update(reply="https://example.com"))),
     ("info-response: loose attribute in payload", "info-response",
      mutate("info-response.design-doc.json", lambda doc: doc["payload"].update(cn="James"))),
     ("info-response: non-string attribute", "info-response",
      mutate("info-response.design-doc.json", lambda doc: doc["payload"]["info"].update(age=18))),
-    ("cert-request: payload.api with https://", "cert-request",
-     mutate("cert-request.age.json", lambda doc: doc["payload"].update(api="https://shop.example"))),
-    ("attestation: echoed qry api with https://", "attestation",
-     mutate("attestation.design-doc.json", lambda doc: doc["payload"]["qry"].update(api="https://shop.example"))),
+    ("cert-request: payload.reply with https://", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(reply="https://shop.example"))),
+    ("cert-request: client api rejected", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc.update(api="https://api.example.com"))),
+    ("cert-request: client api label rejected", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc.update(api="api"))),
+    ("attestation: echoed qry reply with https://", "attestation",
+     mutate("attestation.design-doc.json", lambda doc: doc["payload"]["qry"].update(reply="https://shop.example"))),
+    ("attestation: top-level reply", "attestation",
+     mutate("attestation.design-doc.json", lambda doc: doc.update(reply="shop.example"))),
     ("any: payload without a recognised indicator", "signed-object-any",
      mutate("certificate.design-doc.json", lambda doc: doc.update(payload={"foo": "bar"}))),
     ("refresh: leftover payload.key", "refresh-request",
@@ -353,9 +481,81 @@ NEGATIVE = [
     }),
     ("certificate: top-level reqid", "certificate", with_reqid("certificate.design-doc.json")),
     ("envelope: top-level reqid", "signed-object", with_reqid("certificate.design-doc.json")),
+    ("certificate: payload.reply with https://", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(reply="https://shop.example"))),
+    ("certificate: payload.reply trailing dot", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(reply="shop.example."))),
+    ("certificate: top-level reply", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc.update(reply="shop.example"))),
+    ("certificate: api with path", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc.update(api="api.example.com/v1"))),
+    ("cert-challenge: payload.reply with https://", "cert-challenge",
+     challenge({
+         "req": ["login"],
+         "reply": "https://shop.example"
+     })),
+    ("cert-challenge: payload.reply single label", "cert-challenge", challenge({
+        "req": ["login"],
+        "reply": "shop"
+    })),
+    ("cert-challenge: payload.reply trailing dot", "cert-challenge",
+     challenge({
+         "req": ["login"],
+         "reply": "shop.example."
+     })),
+    ("cert-challenge: top-level api", "cert-challenge", {
+        **challenge({
+            "req": ["login"],
+            "reply": "shop.example"
+        }), "api": "certs"
+    }),
+    ("cert-challenge: top-level reply", "cert-challenge", {
+        **challenge({
+            "req": ["login"],
+            "reply": "shop.example"
+        }), "reply": "shop.example"
+    }),
+    ("ack: missing action", "ack-request", mutate("ack-request.json", lambda doc: doc["payload"].pop("action"))),
+    ("ack: action revoke", "ack-request", mutate("ack-request.json",
+                                                 lambda doc: doc["payload"].update(action="revoke"))),
+    ("ack: lifetime not allowed", "ack-request",
+     mutate("ack-request.json", lambda doc: doc["payload"].update(lifetime=3600))),
+    ("ack: missing action via signed-object-any", "signed-object-any",
+     mutate("ack-request.json", lambda doc: doc["payload"].pop("action"))),
+    ("refresh: missing action", "refresh-request",
+     mutate("refresh-request.json", lambda doc: doc["payload"].pop("action"))),
+    ("refresh: action ack", "refresh-request",
+     mutate("refresh-request.json", lambda doc: doc["payload"].update(action="ack"))),
+    ("revoke: missing action", "revoke-request", mutate("revoke-request.json",
+                                                        lambda doc: doc["payload"].pop("action"))),
+    ("revoke: action refresh", "revoke-request",
+     mutate("revoke-request.json", lambda doc: doc["payload"].update(action="refresh"))),
+    ("any: action nope", "signed-object-any",
+     mutate("revoke-request.json", lambda doc: doc["payload"].update(action="nope"))),
+    ("issuer-error: unknown code", "issuer-error", {
+        "error": "nope",
+        "message": "api is not a host name"
+    }),
+    ("issuer-error: missing message", "issuer-error", {
+        "error": "bad_reply"
+    }),
+    ("issuer-error: message not a string", "issuer-error", {
+        "error": "bad_action",
+        "message": 1
+    }),
 ]
 for label, type_name, doc in NEGATIVE:
     check(label, type_name + ".schema.json", doc, False)
+
+check("apiLabel: scheme rejected", ref("apiLabel"), "https://api.example.com", False)
+check("apiLabel: trailing dot", ref("apiLabel"), "api.", False)
+check("apiLabel: dotted trailing dot", ref("apiLabel"), "api.example.com.", False)
+check("apiLabel: path rejected", ref("apiLabel"), "api.example.com/v1", False)
+check("apiIssuerInput: http scheme rejected", ref("apiIssuerInput"), "http://api.example.com", False)
+check("apiIssuerInput: trailing dot rejected", ref("apiIssuerInput"), "https://api.example.com.", False)
+check("apiIssuerInput: bare trailing dot rejected", ref("apiIssuerInput"), "api.example.com.", False)
+check("apiIssuerInput: path rejected", ref("apiIssuerInput"), "api.example.com/v1", False)
+check("apiIssuerInput: empty rejected", ref("apiIssuerInput"), "", False)
 
 print("\nFAILURES:", FAILS)
 sys.exit(1 if FAILS else 0)
