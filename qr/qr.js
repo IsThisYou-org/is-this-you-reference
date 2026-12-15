@@ -1,15 +1,28 @@
 "use strict";
 
 /*
- * Draw the URL fragment as a QR code. The fragment is not sent anywhere
- * and is never inserted as HTML.
+ * Draw the URL fragment as a QR code. The code is also a link to the same
+ * text, base64url-encoded, in the fragment of https://auth.isthisyou.org/.
+ * The page does not request that URL, and it never inserts the fragment as HTML.
  */
 (function () {
   var QUIET_MODULES = 4;
+  var open = document.getElementById("open");
   var canvas = document.getElementById("qr");
   var err = document.getElementById("err");
 
+  function hideLink() {
+    open.hidden = true;
+    open.removeAttribute("href");
+  }
+
+  function showLink(payload) {
+    open.href = qrjson.appHref(payload);
+    open.hidden = false;
+  }
+
   function showError(message) {
+    hideLink();
     canvas.hidden = true;
     canvas.width = 0;
     canvas.height = 0;
@@ -93,6 +106,7 @@
         }
       }
     }
+    showLink(payload);
   }
 
   function render() {

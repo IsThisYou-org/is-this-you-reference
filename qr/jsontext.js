@@ -153,6 +153,22 @@
     return out;
   }
 
+  // UTF-8 bytes of text, as base64url with no padding.
+  function base64url(text) {
+    var bytes = new TextEncoder().encode(text);
+    var binary = "";
+    var i;
+    for (i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+
+  // The app link for the exact text drawn in the QR code.
+  function appHref(text) {
+    return "https://auth.isthisyou.org/#" + base64url(text);
+  }
+
   // text is the percent-decoded fragment. Returns {payload} or {error}.
   function prepare(text) {
     var bad;
@@ -176,5 +192,7 @@
     fractionalNumber: fractionalNumber,
     stripInsignificantWhitespace: stripInsignificantWhitespace,
     prepare: prepare,
+    base64url: base64url,
+    appHref: appHref,
   };
 });

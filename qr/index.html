@@ -9,7 +9,9 @@
   <link rel="stylesheet" href="qr.css">
 </head>
 <body>
-  <canvas id="qr" hidden role="img" aria-label="QR code"></canvas>
+  <a id="open" target="_top" aria-label="Open in the Is this you app" hidden>
+    <canvas id="qr" hidden></canvas>
+  </a>
   <p id="err" role="alert" hidden></p>
   <noscript><p>JavaScript is needed to draw the QR code.</p></noscript>
   <script src="jsontext.js"></script>

@@ -149,6 +149,25 @@ step("key order and escapes are not rewritten", function () {
   assert.strictEqual(payload('{"z": 1, "a": "\\u0041"}'), text);
 });
 
+function expectedHref(text) {
+  return "https://auth.isthisyou.org/#" + Buffer.from(text, "utf8").toString("base64url");
+}
+
+step("app link is unpadded base64url of the QR text", function () {
+  ["9", '"9.99"', '{"city":"Malmö"}', '"¾"', '"¿"', '"¾¿"'].forEach(function (text) {
+    const drawn = payload(text);
+    const href = qrjson.appHref(drawn);
+    const frag = href.slice("https://auth.isthisyou.org/#".length);
+    assert.strictEqual(href, expectedHref(drawn));
+    assert.strictEqual(frag.includes("="), false, frag);
+    assert.strictEqual(frag.includes("+"), false, frag);
+    assert.strictEqual(frag.includes("/"), false, frag);
+    assert.strictEqual(Buffer.from(frag, "base64url").toString("utf8"), drawn);
+  });
+  assert.strictEqual(Buffer.from('"¾"', "utf8").toString("base64").includes("+"), true);
+  assert.strictEqual(Buffer.from('"¿"', "utf8").toString("base64").includes("/"), true);
+});
+
 step("page source does not send or execute the fragment", function () {
   const src = ["index.html", "qr.js", "jsontext.js", "qr.css"]
     .map(function (name) {
@@ -209,10 +228,31 @@ async function readError(page) {
   return page.locator("#err").innerText();
 }
 
+async function expectNoLink(page) {
+  const link = page.locator("#open");
+  assert.strictEqual(await link.isHidden(), true);
+  assert.strictEqual(await link.getAttribute("href"), null);
+}
+
+async function expectLink(page, text) {
+  const link = page.locator("#open");
+  const href = await link.getAttribute("href");
+  const frag = href.slice("https://auth.isthisyou.org/#".length);
+  assert.strictEqual(await link.isHidden(), false);
+  assert.strictEqual(href, expectedHref(text));
+  assert.strictEqual(await link.getAttribute("target"), "_top");
+  assert.strictEqual(await link.getAttribute("aria-label"), "Open in the Is this you app");
+  assert.strictEqual(frag.includes("="), false, frag);
+  assert.strictEqual(frag.includes("+"), false, frag);
+  assert.strictEqual(frag.includes("/"), false, frag);
+  assert.strictEqual(Buffer.from(frag, "base64url").toString("utf8"), text);
+}
+
 async function expectError(page, message) {
   assert.strictEqual(await readError(page), message);
   assert.strictEqual(await page.locator("#err").isHidden(), false);
   assert.strictEqual(await page.locator("#qr").isHidden(), true);
+  await expectNoLink(page);
 }
 
 async function readQr(page, jsQR) {
@@ -242,6 +282,7 @@ async function expectQr(page, jsQR, text) {
   assert.strictEqual(await page.locator("#qr").isHidden(), false);
   assert.strictEqual(await page.locator("#err").isHidden(), true);
   assert.strictEqual(await readQr(page, jsQR), text);
+  await expectLink(page, text);
 }
 
 async function browserChecks() {
@@ -350,6 +391,13 @@ async function browserChecks() {
       await expectQr(page, jsQR, '"hello"');
     });
 
+    await asyncStep("non-ASCII text is base64url in the link", async function () {
+      await openText('"¾¿"');
+      await expectQr(page, jsQR, '"¾¿"');
+      await openText('{"city":"Malmö"}');
+      await expectQr(page, jsQR, '{"city":"Malmö"}');
+    });
+
     await asyncStep("pretty-printed JSON is compact in the QR", async function () {
       await openText('{\n\t"a": 9\r\n}');
       await expectQr(page, jsQR, '{"a":9}');
@@ -428,6 +476,7 @@ async function browserChecks() {
         assert.strictEqual(url.includes("?"), false, url);
         assert.strictEqual(url.includes("9.99"), false, url);
         assert.strictEqual(url.includes("hello%20world"), false, url);
+        assert.strictEqual(url.includes("auth.isthisyou.org"), false, url);
       });
     });
   } finally {
