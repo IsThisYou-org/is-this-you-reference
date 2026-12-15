@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>QR code</title>
+  <link rel="stylesheet" href="qr.css">
+</head>
+<body>
+  <canvas id="qr" hidden role="img" aria-label="QR code"></canvas>
+  <p id="err" role="alert" hidden></p>
+  <noscript><p>JavaScript is needed to draw the QR code.</p></noscript>
+  <script src="jsontext.js"></script>
+  <script src="vendor/qrcodegen.js"></script>
+  <script src="qr.js"></script>
+</body>
+</html>
