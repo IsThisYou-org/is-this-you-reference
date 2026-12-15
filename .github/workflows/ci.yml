@@ -3,6 +3,7 @@ name: CI
 # `make test` at the repo root visits every directory in the top-level
 # Makefile SUBDIRS list. Add a directory there to test it here too,
 # on gcc, clang, and alpine:3.24.
+# schema/ and qr/ are not Makefile parts. They have their own jobs.
 
 on:
   push:
@@ -70,3 +71,27 @@ jobs:
           --line-length 119
           --extend-select C4,SIM,TCH,B,F
           --ignore SIM105
+
+  # qr/ is a static page. The browser test is not part of `make test`.
+  qr:
+    name: qr
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: install browser and decoder
+        run: |
+          mkdir -p "$RUNNER_TEMP/qr-tools"
+          cd "$RUNNER_TEMP/qr-tools"
+          npm init -y
+          npm install playwright@1.66.0 jsqr@1.4.0
+          npx playwright install --with-deps chromium
+
+      - name: test qr page
+        env:
+          QR_TEST_MODULES: ${{ runner.temp }}/qr-tools/node_modules
+        run: node qr/test.cjs
