@@ -310,7 +310,11 @@ async function browserChecks() {
   };
   if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
   const browser = await chromium.launch(launch);
-  const page = await browser.newPage({ viewport: { width: 420, height: 420 } });
+  const context = await browser.newContext({
+    viewport: { width: 420, height: 420 },
+  });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const page = await context.newPage();
   page.setDefaultTimeout(10000);
   page.on("request", function (req) {
     requests.push(req.url());
@@ -329,11 +333,108 @@ async function browserChecks() {
   }
 
   try {
-    await asyncStep("missing fragment shows an error", async function () {
+    async function expectHelper(target) {
+      assert.strictEqual(await target.locator("#helper").isHidden(), false);
+      assert.strictEqual(await target.locator("#err").isHidden(), true);
+      assert.strictEqual(await target.locator("#qr").isHidden(), true);
+      assert.strictEqual(await target.locator("#open").isHidden(), true);
+      const size = await target.locator("#qr").evaluate(function (canvas) {
+        return canvas.width;
+      });
+      assert.strictEqual(size, 0);
+    }
+
+    function iframeSrcFragment(markup) {
+      const match = markup.match(/src="https:\/\/qr\.isthisyou\.org\/#([^"]*)"/);
+      assert.ok(match, markup);
+      return match[1];
+    }
+
+    await asyncStep("a top-level page with no fragment shows the helper", async function () {
       await page.goto(origin + "/", { waitUntil: "load" });
-      await expectError(page, qrjson.messages.missing);
+      const top = await page.evaluate(function () {
+        return window.self === window.top;
+      });
+      assert.strictEqual(top, true);
+      await expectHelper(page);
       await page.goto(origin + "/#", { waitUntil: "load" });
-      await expectError(page, qrjson.messages.missing);
+      await expectHelper(page);
+    });
+
+    await asyncStep("a framed page with no fragment shows the missing error", async function () {
+      const parent = await context.newPage();
+      await parent.setContent(
+        '<iframe id="child" src="' + origin + '/" width="320" height="320"></iframe>',
+        { waitUntil: "load" }
+      );
+      const parentOrigin = await parent.evaluate(function () {
+        return location.origin;
+      });
+      assert.notStrictEqual(parentOrigin, new URL(origin).origin);
+      const child = parent.frames().find(function (frame) {
+        return frame.url().indexOf(origin) === 0;
+      });
+      assert.ok(child, "child frame missing");
+      const state = await child.evaluate(function () {
+        return {
+          framed: window.self !== window.top,
+          err: document.getElementById("err").textContent,
+          errHidden: document.getElementById("err").hidden,
+          helperHidden: document.getElementById("helper").hidden,
+          qrHidden: document.getElementById("qr").hidden,
+          qrWidth: document.getElementById("qr").width,
+        };
+      });
+      assert.strictEqual(state.framed, true);
+      assert.strictEqual(state.err, qrjson.messages.missing);
+      assert.strictEqual(state.errHidden, false);
+      assert.strictEqual(state.helperHidden, true);
+      assert.strictEqual(state.qrHidden, true);
+      assert.strictEqual(state.qrWidth, 0);
+      await parent.close();
+    });
+
+    await asyncStep("the helper builds an unpadded base64url iframe and can copy it", async function () {
+      const pasted = '{"name":"Ada"}';
+      await page.goto(origin + "/", { waitUntil: "load" });
+      await page.locator("#data").fill(pasted);
+      const markup = await page.locator("#snippet").innerText();
+      assert.strictEqual(iframeSrcFragment(markup), b64(pasted));
+      assert.ok(markup.indexOf('title="QR code"') !== -1, markup);
+      assert.ok(markup.indexOf('width="280"') !== -1, markup);
+      assert.ok(markup.indexOf('height="280"') !== -1, markup);
+      assert.strictEqual(b64(pasted).indexOf("="), -1);
+      await expectHelper(page);
+      await page.locator("#copy").click();
+      const copied = await page.evaluate(function () {
+        return navigator.clipboard.readText();
+      });
+      assert.strictEqual(copied, markup);
+    });
+
+    await asyncStep("the helper rejects an unquoted fractional number", async function () {
+      await page.goto(origin + "/", { waitUntil: "load" });
+      await page.locator("#data").fill('{"name":"Ada"}');
+      assert.strictEqual(await page.locator("#snippet").isHidden(), false);
+      await page.locator("#data").fill("9.0");
+      assert.strictEqual(
+        await page.locator("#data-err").innerText(),
+        "The data has an unquoted fractional number: 9.0"
+      );
+      assert.strictEqual(await page.locator("#snippet").isHidden(), true);
+      assert.strictEqual(await page.locator("#copy").isHidden(), true);
+      await expectHelper(page);
+    });
+
+    await asyncStep("the helper does not insert pasted text as HTML", async function () {
+      const pasted = '<img src=x onerror=alert(1)>';
+      await page.goto(origin + "/", { waitUntil: "load" });
+      await page.locator("#data").fill(pasted);
+      const markup = await page.locator("#snippet").innerText();
+      assert.strictEqual(iframeSrcFragment(markup), b64(pasted));
+      assert.strictEqual(markup.indexOf("<img"), -1);
+      assert.strictEqual(dialogs, 0);
+      await expectHelper(page);
     });
 
     await asyncStep("invalid base64url shows an error", async function () {

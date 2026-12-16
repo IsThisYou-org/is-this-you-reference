@@ -74,7 +74,9 @@ jobs:
 
   # qr/ is a static page. The browser test is not part of `make test`.
   # It checks unpadded base64url input, a non-JSON payment URL, JSON
-  # whitespace and float rules, invalid base64url, and the app link.
+  # whitespace and float rules, invalid base64url, the app link, and the
+  # top-level helper (including its copy button). A framed page with no
+  # fragment still shows the missing-fragment error.
   qr:
     name: qr
     runs-on: ubuntu-latest

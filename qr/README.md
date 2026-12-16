@@ -43,13 +43,24 @@ If the iframe is sandboxed, allow scripts (`allow-scripts`) and a tap that leave
 
 The page does not request the link, and it does not send the fragment anywhere. It does not treat the fragment as HTML or as script. When the page shows an error, there is no link.
 
+## Helper
+
+Opened on its own, with no fragment, the page shows a helper. It does not draw a QR code. Paste the data the QR code should hold. The helper then shows an iframe element for `https://qr.isthisyou.org/`, with `title="QR code"`, `width="280"` and `height="280"`. The fragment in that `src` is the unpadded base64url of the UTF-8 bytes of the pasted text. A Copy button copies that iframe element.
+
+If the pasted text is JSON the page would reject, the helper names the data and says what is wrong, and it does not show the iframe element. An unquoted number with a decimal point or an exponent is one such case. Text that is too long to draw as a QR code is another. Text that is not JSON, such as a payment link, is accepted as pasted.
+
+Inside an iframe, a missing fragment still shows `The fragment is missing`. The page treats `window.self !== window.top` as framed, including when the parent is another origin.
+
+A direct visit that already has a fragment draws the QR code.
+
 ## Errors
 
 Each message names the fragment and says what is wrong with it.
 
 | Fragment | Text on the page |
 | --- | --- |
-| Missing, or only `#` | The fragment is missing |
+| Missing, or only `#`, inside an iframe | The fragment is missing |
+| Missing, or only `#`, opened on its own | The helper, not an error |
 | Not unpadded base64url, including a trailing `=` | The fragment is not valid unpadded base64url |
 | Decoded bytes are not UTF-8 | The fragment is not valid UTF-8 |
 | Unquoted number `9.0` | The fragment has an unquoted fractional number: 9.0 |
