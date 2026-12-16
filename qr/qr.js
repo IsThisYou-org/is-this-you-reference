@@ -1,9 +1,10 @@
 "use strict";
 
 /*
- * Draw the URL fragment as a QR code. The code is also a link to the same
- * text, base64url-encoded, in the fragment of https://auth.isthisyou.org/.
- * The page does not request that URL, and it never inserts the fragment as HTML.
+ * Draw the URL fragment as a QR code. The fragment is unpadded base64url.
+ * The code is also a link to the same drawn text, again as unpadded base64url,
+ * in the fragment of https://auth.isthisyou.org/. The page does not request
+ * that URL, and it never inserts the fragment as HTML.
  */
 (function () {
   var QUIET_MODULES = 4;
@@ -111,11 +112,10 @@
 
   function render() {
     var raw;
-    var text;
     var prepared;
 
     if (typeof qrjson === "undefined" || typeof qrcodegen === "undefined") {
-      showError("The QR code library did not load.");
+      showError("The QR code library did not load");
       return;
     }
     raw = rawFragment();
@@ -123,8 +123,7 @@
       showError(qrjson.messages.missing);
       return;
     }
-    text = qrjson.decodeFragment(raw);
-    prepared = qrjson.prepare(text);
+    prepared = qrjson.prepareFragment(raw);
     if (prepared.error) {
       showError(prepared.error);
       return;

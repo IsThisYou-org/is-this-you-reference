@@ -1,15 +1,13 @@
 "use strict";
 
 /*
- * Read JSON from a URL fragment and turn it into the QR payload.
+ * Read an unpadded base64url fragment and turn it into the QR payload.
  *
- * The payload is the fragment text with insignificant whitespace removed.
- * The parsed value is not written back out: key order, escapes, and
- * integer spelling stay as they were written.
- *
- * An unquoted number is allowed only when its token is an integer.
- * A decimal point or an exponent is rejected from the original text,
- * so 9.0 is rejected even though its value is 9.
+ * Padding is not accepted. Unused bits in the last character must be zero.
+ * The decoded bytes must be UTF-8. If that text is JSON, insignificant
+ * whitespace outside strings is removed and an unquoted number must be an
+ * integer in the original text. The parsed value is not written back out.
+ * Text that is not JSON is drawn exactly as decoded.
  */
 (function (root, factory) {
   var api = factory();
@@ -19,30 +17,82 @@
   root.qrjson = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   var messages = {
-    missing: "The fragment is missing.",
-    notJson: "The fragment is not valid JSON.",
-    tooLong: "The JSON is too long to draw as a QR code.",
-    library: "The QR code library did not load.",
-    undrawable: "The QR code could not be drawn.",
+    missing: "The fragment is missing",
+    badEncoding: "The fragment is not valid unpadded base64url",
+    notUtf8: "The fragment is not valid UTF-8",
+    tooLong: "The fragment is too long to draw as a QR code",
+    library: "The QR code library did not load",
+    undrawable: "The fragment could not be drawn as a QR code",
   };
 
   function fractionalMessage(token) {
-    return "The JSON has an unquoted fractional number: " + token;
+    return "The fragment has an unquoted fractional number: " + token;
   }
 
-  // Decode %HH sequences. A "%" that is not a well-formed escape is kept.
-  // encodeURIComponent fragments decode in one pass. A fragment the browser
-  // has only partly encoded (a raw "%" left in place) still decodes.
-  function decodeFragment(raw) {
+  function base64UrlValue(c) {
+    if (c >= "A" && c <= "Z") {
+      return c.charCodeAt(0) - 65;
+    }
+    if (c >= "a" && c <= "z") {
+      return c.charCodeAt(0) - 71;
+    }
+    if (c >= "0" && c <= "9") {
+      return c.charCodeAt(0) + 4;
+    }
+    if (c === "-") {
+      return 62;
+    }
+    if (c === "_") {
+      return 63;
+    }
+    return -1;
+  }
+
+  // Bytes, or null when raw is not canonical unpadded base64url.
+  function decodeBase64Url(raw) {
+    var i;
+    var c;
+    var pad;
+    var standard;
+    var binary;
+    var bytes;
+
+    if (raw.length === 0 || raw.length % 4 === 1) {
+      return null;
+    }
+    for (i = 0; i < raw.length; i++) {
+      c = base64UrlValue(raw.charAt(i));
+      if (c < 0) {
+        return null;
+      }
+    }
+    // Unused bits in the last character must be zero.
+    c = base64UrlValue(raw.charAt(raw.length - 1));
+    if (raw.length % 4 === 2 && (c & 0x0f) !== 0) {
+      return null;
+    }
+    if (raw.length % 4 === 3 && (c & 0x03) !== 0) {
+      return null;
+    }
+    pad = (4 - (raw.length % 4)) % 4;
+    standard = raw.replace(/-/g, "+").replace(/_/g, "/") + "====".slice(0, pad);
     try {
-      return decodeURIComponent(raw);
+      binary = atob(standard);
     } catch (e) {
-      return raw.replace(/%(?:[0-9A-Fa-f]{2})?/g, function (match) {
-        if (match.length === 1) {
-          return "%";
-        }
-        return decodeURIComponent(match);
-      });
+      return null;
+    }
+    bytes = new Uint8Array(binary.length);
+    for (i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
+  }
+
+  function utf8ToString(bytes) {
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch (e) {
+      return null;
     }
   }
 
@@ -169,29 +219,41 @@
     return "https://auth.isthisyou.org/#" + base64url(text);
   }
 
-  // text is the percent-decoded fragment. Returns {payload} or {error}.
-  function prepare(text) {
+  // raw is the fragment after #. Returns {payload} or {error}.
+  function prepareFragment(raw) {
+    var bytes;
+    var text;
     var bad;
+    var payload;
 
+    bytes = decodeBase64Url(raw);
+    if (bytes === null) {
+      return { error: messages.badEncoding };
+    }
+    text = utf8ToString(bytes);
+    if (text === null) {
+      return { error: messages.notUtf8 };
+    }
     try {
       JSON.parse(text);
     } catch (e) {
-      return { error: messages.notJson };
+      return { payload: text };
     }
     bad = fractionalNumber(text);
     if (bad !== null) {
       return { error: fractionalMessage(bad) };
     }
-    return { payload: stripInsignificantWhitespace(text) };
+    payload = stripInsignificantWhitespace(text);
+    return { payload: payload };
   }
 
   return {
     messages: messages,
     fractionalMessage: fractionalMessage,
-    decodeFragment: decodeFragment,
+    decodeBase64Url: decodeBase64Url,
     fractionalNumber: fractionalNumber,
     stripInsignificantWhitespace: stripInsignificantWhitespace,
-    prepare: prepare,
+    prepareFragment: prepareFragment,
     base64url: base64url,
     appHref: appHref,
   };

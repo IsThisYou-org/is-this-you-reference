@@ -36,46 +36,51 @@ async function asyncStep(name, fn) {
   }
 }
 
+function b64(text) {
+  return Buffer.from(text, "utf8").toString("base64url");
+}
+
 function payload(text) {
-  const prepared = qrjson.prepare(text);
+  const prepared = qrjson.prepareFragment(b64(text));
   assert.strictEqual(prepared.error, undefined, prepared.error);
   return prepared.payload;
 }
 
-function rejected(text) {
-  const prepared = qrjson.prepare(text);
-  assert.ok(prepared.error, "expected an error for " + text);
+function rejectedFragment(raw) {
+  const prepared = qrjson.prepareFragment(raw);
+  assert.ok(prepared.error, "expected an error for " + raw);
   assert.strictEqual(prepared.payload, undefined);
   return prepared.error;
 }
 
-step("percent-encoded object decodes", function () {
+function rejected(text) {
+  return rejectedFragment(b64(text));
+}
+
+step("invalid base64url is rejected", function () {
+  assert.strictEqual(rejectedFragment(""), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("QQ=="), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("A"), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("!!!!"), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("++++"), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("////"), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("%7B%22name%22%3A%22Ada%22%7D"), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("AB"), qrjson.messages.badEncoding);
+});
+
+step("decoded bytes that are not UTF-8 are rejected", function () {
   assert.strictEqual(
-    qrjson.decodeFragment("%7B%22a%22%3A%22100%25%22%7D"),
-    '{"a":"100%"}'
+    rejectedFragment(Buffer.from([0xff]).toString("base64url")),
+    qrjson.messages.notUtf8
   );
 });
 
-step("partly encoded percent sign still decodes", function () {
-  assert.strictEqual(
-    qrjson.decodeFragment('{%22a%22:%22100%%22}'),
-    '{"a":"100%"}'
-  );
-});
-
-step("pretty percent-encoding decodes with whitespace intact", function () {
-  assert.strictEqual(
-    qrjson.decodeFragment("%7B%0A%20%20%22a%22%3A%209%0A%7D"),
-    '{\n  "a": 9\n}'
-  );
-});
-
-step("missing and invalid JSON", function () {
-  assert.strictEqual(rejected(""), qrjson.messages.notJson);
-  assert.strictEqual(rejected("   "), qrjson.messages.notJson);
-  assert.strictEqual(rejected("not json"), qrjson.messages.notJson);
-  assert.strictEqual(rejected("{9.0}"), qrjson.messages.notJson);
-  assert.strictEqual(rejected("<script>alert(1)</script>"), qrjson.messages.notJson);
+step("a payment URL is drawn exactly", function () {
+  const url = "https://pay.example/invoice/1";
+  assert.strictEqual(payload(url), url);
+  assert.strictEqual(payload("not json"), "not json");
+  assert.strictEqual(payload("hello world"), "hello world");
+  assert.strictEqual(payload("{"), "{");
 });
 
 step("rejects 9.0, 9.00, and 1e2 from the original text", function () {
@@ -176,7 +181,7 @@ step("page source does not send or execute the fragment", function () {
     .join("\n");
   ["fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "postMessage",
     "innerHTML", "outerHTML", "eval(", "new Function", "document.write",
-    "ancestorOrigins", "JSON.stringify"].forEach(function (banned) {
+    "ancestorOrigins", "JSON.stringify", "decodeURIComponent"].forEach(function (banned) {
     assert.strictEqual(src.includes(banned), false, banned);
   });
 });
@@ -320,7 +325,7 @@ async function browserChecks() {
   }
 
   async function openText(text) {
-    await openRaw(encodeURIComponent(text));
+    await openRaw(b64(text));
   }
 
   try {
@@ -331,16 +336,24 @@ async function browserChecks() {
       await expectError(page, qrjson.messages.missing);
     });
 
-    await asyncStep("invalid JSON shows an error", async function () {
-      await openText("not json");
-      await expectError(page, qrjson.messages.notJson);
-      await openText("{");
-      await expectError(page, qrjson.messages.notJson);
+    await asyncStep("invalid base64url shows an error", async function () {
+      await openRaw("QQ==");
+      await expectError(page, qrjson.messages.badEncoding);
+      await openRaw("!!!!");
+      await expectError(page, qrjson.messages.badEncoding);
+      await openRaw("%7B%22name%22%3A%22Ada%22%7D");
+      await expectError(page, qrjson.messages.badEncoding);
     });
 
-    await asyncStep("fragment that looks like HTML is not run", async function () {
+    await asyncStep("a payment URL is drawn", async function () {
+      const url = "https://pay.example/invoice/1";
+      await openText(url);
+      await expectQr(page, jsQR, url);
+    });
+
+    await asyncStep("fragment text is not run as HTML", async function () {
       await openText("<script>alert(1)</script>");
-      await expectError(page, qrjson.messages.notJson);
+      await expectQr(page, jsQR, "<script>alert(1)</script>");
       await openText('"<img src=x onerror=alert(1)>"');
       await expectQr(page, jsQR, '"<img src=x onerror=alert(1)>"');
       assert.strictEqual(dialogs, 0);
@@ -399,8 +412,12 @@ async function browserChecks() {
     });
 
     await asyncStep("pretty-printed JSON is compact in the QR", async function () {
-      await openText('{\n\t"a": 9\r\n}');
+      const pretty = '{\n\t"a": 9\r\n}';
+      await openText(pretty);
       await expectQr(page, jsQR, '{"a":9}');
+      const href = await page.locator("#open").getAttribute("href");
+      assert.strictEqual(href, expectedHref('{"a":9}'));
+      assert.notStrictEqual(href.slice("https://auth.isthisyou.org/#".length), b64(pretty));
     });
 
     await asyncStep("spaces inside a string stay in the QR", async function () {
@@ -424,9 +441,9 @@ async function browserChecks() {
       await expectQr(page, jsQR, '{"a":"100%"}');
     });
 
-    await asyncStep("a partly encoded fragment is decoded before drawing", async function () {
-      await openRaw("{%22a%22:%22100%%22}");
-      await expectQr(page, jsQR, '{"a":"100%"}');
+    await asyncStep("bytes that are not UTF-8 show an error", async function () {
+      await openRaw(Buffer.from([0xff]).toString("base64url"));
+      await expectError(page, qrjson.messages.notUtf8);
     });
 
     await asyncStep("a large integer is not rewritten", async function () {
@@ -439,15 +456,15 @@ async function browserChecks() {
       await expectQr(page, jsQR, "9");
       await page.evaluate(function (fragment) {
         location.hash = fragment;
-      }, encodeURIComponent('"9.99"'));
+      }, b64('"9.99"'));
       await expectQr(page, jsQR, '"9.99"');
       await page.evaluate(function (fragment) {
         location.hash = fragment;
-      }, encodeURIComponent("9.0"));
+      }, b64("9.0"));
       await expectError(page, qrjson.fractionalMessage("9.0"));
       await page.evaluate(function (fragment) {
         location.hash = fragment;
-      }, encodeURIComponent('{"n":9}'));
+      }, b64('{"n":9}'));
       await expectQr(page, jsQR, '{"n":9}');
     });
 
