@@ -36,46 +36,51 @@ async function asyncStep(name, fn) {
   }
 }
 
+function b64(text) {
+  return Buffer.from(text, "utf8").toString("base64url");
+}
+
 function payload(text) {
-  const prepared = qrjson.prepare(text);
+  const prepared = qrjson.prepareFragment(b64(text));
   assert.strictEqual(prepared.error, undefined, prepared.error);
   return prepared.payload;
 }
 
-function rejected(text) {
-  const prepared = qrjson.prepare(text);
-  assert.ok(prepared.error, "expected an error for " + text);
+function rejectedFragment(raw) {
+  const prepared = qrjson.prepareFragment(raw);
+  assert.ok(prepared.error, "expected an error for " + raw);
   assert.strictEqual(prepared.payload, undefined);
   return prepared.error;
 }
 
-step("percent-encoded object decodes", function () {
+function rejected(text) {
+  return rejectedFragment(b64(text));
+}
+
+step("invalid base64url is rejected", function () {
+  assert.strictEqual(rejectedFragment(""), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("QQ=="), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("A"), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("!!!!"), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("++++"), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("////"), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("%7B%22name%22%3A%22Ada%22%7D"), qrjson.messages.badEncoding);
+  assert.strictEqual(rejectedFragment("AB"), qrjson.messages.badEncoding);
+});
+
+step("decoded bytes that are not UTF-8 are rejected", function () {
   assert.strictEqual(
-    qrjson.decodeFragment("%7B%22a%22%3A%22100%25%22%7D"),
-    '{"a":"100%"}'
+    rejectedFragment(Buffer.from([0xff]).toString("base64url")),
+    qrjson.messages.notUtf8
   );
 });
 
-step("partly encoded percent sign still decodes", function () {
-  assert.strictEqual(
-    qrjson.decodeFragment('{%22a%22:%22100%%22}'),
-    '{"a":"100%"}'
-  );
-});
-
-step("pretty percent-encoding decodes with whitespace intact", function () {
-  assert.strictEqual(
-    qrjson.decodeFragment("%7B%0A%20%20%22a%22%3A%209%0A%7D"),
-    '{\n  "a": 9\n}'
-  );
-});
-
-step("missing and invalid JSON", function () {
-  assert.strictEqual(rejected(""), qrjson.messages.notJson);
-  assert.strictEqual(rejected("   "), qrjson.messages.notJson);
-  assert.strictEqual(rejected("not json"), qrjson.messages.notJson);
-  assert.strictEqual(rejected("{9.0}"), qrjson.messages.notJson);
-  assert.strictEqual(rejected("<script>alert(1)</script>"), qrjson.messages.notJson);
+step("a payment URL is drawn exactly", function () {
+  const url = "https://pay.example/invoice/1";
+  assert.strictEqual(payload(url), url);
+  assert.strictEqual(payload("not json"), "not json");
+  assert.strictEqual(payload("hello world"), "hello world");
+  assert.strictEqual(payload("{"), "{");
 });
 
 step("rejects 9.0, 9.00, and 1e2 from the original text", function () {
@@ -176,7 +181,7 @@ step("page source does not send or execute the fragment", function () {
     .join("\n");
   ["fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "postMessage",
     "innerHTML", "outerHTML", "eval(", "new Function", "document.write",
-    "ancestorOrigins", "JSON.stringify"].forEach(function (banned) {
+    "ancestorOrigins", "JSON.stringify", "decodeURIComponent"].forEach(function (banned) {
     assert.strictEqual(src.includes(banned), false, banned);
   });
 });
@@ -305,7 +310,11 @@ async function browserChecks() {
   };
   if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
   const browser = await chromium.launch(launch);
-  const page = await browser.newPage({ viewport: { width: 420, height: 420 } });
+  const context = await browser.newContext({
+    viewport: { width: 420, height: 420 },
+  });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const page = await context.newPage();
   page.setDefaultTimeout(10000);
   page.on("request", function (req) {
     requests.push(req.url());
@@ -320,27 +329,132 @@ async function browserChecks() {
   }
 
   async function openText(text) {
-    await openRaw(encodeURIComponent(text));
+    await openRaw(b64(text));
   }
 
   try {
-    await asyncStep("missing fragment shows an error", async function () {
+    async function expectHelper(target) {
+      assert.strictEqual(await target.locator("#helper").isHidden(), false);
+      assert.strictEqual(await target.locator("#err").isHidden(), true);
+      assert.strictEqual(await target.locator("#qr").isHidden(), true);
+      assert.strictEqual(await target.locator("#open").isHidden(), true);
+      const size = await target.locator("#qr").evaluate(function (canvas) {
+        return canvas.width;
+      });
+      assert.strictEqual(size, 0);
+    }
+
+    function iframeSrcFragment(markup) {
+      const match = markup.match(/src="https:\/\/qr\.isthisyou\.org\/#([^"]*)"/);
+      assert.ok(match, markup);
+      return match[1];
+    }
+
+    await asyncStep("a top-level page with no fragment shows the helper", async function () {
       await page.goto(origin + "/", { waitUntil: "load" });
-      await expectError(page, qrjson.messages.missing);
+      const top = await page.evaluate(function () {
+        return window.self === window.top;
+      });
+      assert.strictEqual(top, true);
+      await expectHelper(page);
       await page.goto(origin + "/#", { waitUntil: "load" });
-      await expectError(page, qrjson.messages.missing);
+      await expectHelper(page);
     });
 
-    await asyncStep("invalid JSON shows an error", async function () {
-      await openText("not json");
-      await expectError(page, qrjson.messages.notJson);
-      await openText("{");
-      await expectError(page, qrjson.messages.notJson);
+    await asyncStep("a framed page with no fragment shows the missing error", async function () {
+      const parent = await context.newPage();
+      await parent.setContent(
+        '<iframe id="child" src="' + origin + '/" width="320" height="320"></iframe>',
+        { waitUntil: "load" }
+      );
+      const parentOrigin = await parent.evaluate(function () {
+        return location.origin;
+      });
+      assert.notStrictEqual(parentOrigin, new URL(origin).origin);
+      const child = parent.frames().find(function (frame) {
+        return frame.url().indexOf(origin) === 0;
+      });
+      assert.ok(child, "child frame missing");
+      const state = await child.evaluate(function () {
+        return {
+          framed: window.self !== window.top,
+          err: document.getElementById("err").textContent,
+          errHidden: document.getElementById("err").hidden,
+          helperHidden: document.getElementById("helper").hidden,
+          qrHidden: document.getElementById("qr").hidden,
+          qrWidth: document.getElementById("qr").width,
+        };
+      });
+      assert.strictEqual(state.framed, true);
+      assert.strictEqual(state.err, qrjson.messages.missing);
+      assert.strictEqual(state.errHidden, false);
+      assert.strictEqual(state.helperHidden, true);
+      assert.strictEqual(state.qrHidden, true);
+      assert.strictEqual(state.qrWidth, 0);
+      await parent.close();
     });
 
-    await asyncStep("fragment that looks like HTML is not run", async function () {
+    await asyncStep("the helper builds an unpadded base64url iframe and can copy it", async function () {
+      const pasted = '{"name":"Ada"}';
+      await page.goto(origin + "/", { waitUntil: "load" });
+      await page.locator("#data").fill(pasted);
+      const markup = await page.locator("#snippet").innerText();
+      assert.strictEqual(iframeSrcFragment(markup), b64(pasted));
+      assert.ok(markup.indexOf('title="QR code"') !== -1, markup);
+      assert.ok(markup.indexOf('width="280"') !== -1, markup);
+      assert.ok(markup.indexOf('height="280"') !== -1, markup);
+      assert.strictEqual(b64(pasted).indexOf("="), -1);
+      await expectHelper(page);
+      await page.locator("#copy").click();
+      const copied = await page.evaluate(function () {
+        return navigator.clipboard.readText();
+      });
+      assert.strictEqual(copied, markup);
+    });
+
+    await asyncStep("the helper rejects an unquoted fractional number", async function () {
+      await page.goto(origin + "/", { waitUntil: "load" });
+      await page.locator("#data").fill('{"name":"Ada"}');
+      assert.strictEqual(await page.locator("#snippet").isHidden(), false);
+      await page.locator("#data").fill("9.0");
+      assert.strictEqual(
+        await page.locator("#data-err").innerText(),
+        "The data has an unquoted fractional number: 9.0"
+      );
+      assert.strictEqual(await page.locator("#snippet").isHidden(), true);
+      assert.strictEqual(await page.locator("#copy").isHidden(), true);
+      await expectHelper(page);
+    });
+
+    await asyncStep("the helper does not insert pasted text as HTML", async function () {
+      const pasted = '<img src=x onerror=alert(1)>';
+      await page.goto(origin + "/", { waitUntil: "load" });
+      await page.locator("#data").fill(pasted);
+      const markup = await page.locator("#snippet").innerText();
+      assert.strictEqual(iframeSrcFragment(markup), b64(pasted));
+      assert.strictEqual(markup.indexOf("<img"), -1);
+      assert.strictEqual(dialogs, 0);
+      await expectHelper(page);
+    });
+
+    await asyncStep("invalid base64url shows an error", async function () {
+      await openRaw("QQ==");
+      await expectError(page, qrjson.messages.badEncoding);
+      await openRaw("!!!!");
+      await expectError(page, qrjson.messages.badEncoding);
+      await openRaw("%7B%22name%22%3A%22Ada%22%7D");
+      await expectError(page, qrjson.messages.badEncoding);
+    });
+
+    await asyncStep("a payment URL is drawn", async function () {
+      const url = "https://pay.example/invoice/1";
+      await openText(url);
+      await expectQr(page, jsQR, url);
+    });
+
+    await asyncStep("fragment text is not run as HTML", async function () {
       await openText("<script>alert(1)</script>");
-      await expectError(page, qrjson.messages.notJson);
+      await expectQr(page, jsQR, "<script>alert(1)</script>");
       await openText('"<img src=x onerror=alert(1)>"');
       await expectQr(page, jsQR, '"<img src=x onerror=alert(1)>"');
       assert.strictEqual(dialogs, 0);
@@ -399,8 +513,12 @@ async function browserChecks() {
     });
 
     await asyncStep("pretty-printed JSON is compact in the QR", async function () {
-      await openText('{\n\t"a": 9\r\n}');
+      const pretty = '{\n\t"a": 9\r\n}';
+      await openText(pretty);
       await expectQr(page, jsQR, '{"a":9}');
+      const href = await page.locator("#open").getAttribute("href");
+      assert.strictEqual(href, expectedHref('{"a":9}'));
+      assert.notStrictEqual(href.slice("https://auth.isthisyou.org/#".length), b64(pretty));
     });
 
     await asyncStep("spaces inside a string stay in the QR", async function () {
@@ -424,9 +542,9 @@ async function browserChecks() {
       await expectQr(page, jsQR, '{"a":"100%"}');
     });
 
-    await asyncStep("a partly encoded fragment is decoded before drawing", async function () {
-      await openRaw("{%22a%22:%22100%%22}");
-      await expectQr(page, jsQR, '{"a":"100%"}');
+    await asyncStep("bytes that are not UTF-8 show an error", async function () {
+      await openRaw(Buffer.from([0xff]).toString("base64url"));
+      await expectError(page, qrjson.messages.notUtf8);
     });
 
     await asyncStep("a large integer is not rewritten", async function () {
@@ -439,15 +557,15 @@ async function browserChecks() {
       await expectQr(page, jsQR, "9");
       await page.evaluate(function (fragment) {
         location.hash = fragment;
-      }, encodeURIComponent('"9.99"'));
+      }, b64('"9.99"'));
       await expectQr(page, jsQR, '"9.99"');
       await page.evaluate(function (fragment) {
         location.hash = fragment;
-      }, encodeURIComponent("9.0"));
+      }, b64("9.0"));
       await expectError(page, qrjson.fractionalMessage("9.0"));
       await page.evaluate(function (fragment) {
         location.hash = fragment;
-      }, encodeURIComponent('{"n":9}'));
+      }, b64('{"n":9}'));
       await expectQr(page, jsQR, '{"n":9}');
     });
 

@@ -13,7 +13,16 @@
     <canvas id="qr" hidden></canvas>
   </a>
   <p id="err" role="alert" hidden></p>
-  <noscript><p>JavaScript is needed to draw the QR code.</p></noscript>
+  <section id="helper" hidden>
+    <h1>QR code</h1>
+    <p>Paste the data the QR code should hold. This page then shows the iframe element that places it on a site.</p>
+    <label for="data">Data for the QR code</label>
+    <textarea id="data" spellcheck="false"></textarea>
+    <p id="data-err" role="alert" hidden></p>
+    <pre id="snippet" hidden></pre>
+    <button id="copy" type="button" hidden>Copy</button>
+  </section>
+  <noscript><p>JavaScript is needed to draw the QR code</p></noscript>
   <script src="jsontext.js"></script>
   <script src="vendor/qrcodegen.js"></script>
   <script src="qr.js"></script>
