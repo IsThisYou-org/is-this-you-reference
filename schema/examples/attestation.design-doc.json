@@ -13,6 +13,9 @@
           "2fa"
         ],
         "domain": "james.isthisyou.me",
+        "permit": [
+          "www.example.com"
+        ],
         "until": 1827590400
       },
       "pubkey": "dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z",
@@ -21,6 +24,7 @@
       "start": 1796054400
     },
     "qry": {
+      "reply": "www.example.com",
       "req": [
         "login",
         "2fa"

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "cert-request.schema.json",
   "title": "Issuer: cert request (POST /v1/certs)",
-  "description": "Plain JSON sent to the issuer, not a Signed Object. There is no key field: the issuer generates a fresh single-use key (P-256 by default, or P-384), signs the object, and discards the private key. payload is copied unchanged, never normalised, so a payload.reply that contains a scheme is rejected (bad_reply) and not rewritten. lifetime is consumed before signing. The issuer sets top-level api from its config; a client cannot set it. Default lifetime when omitted: 90 days with a non-empty cert list, otherwise 1 hour (config).",
+  "description": "Plain JSON sent to the issuer, not a Signed Object. There is no key field: the issuer generates a fresh single-use key (P-256 by default, or P-384), signs the object, and discards the private key. payload is copied unchanged, never normalised, so a payload.reply that contains a scheme is rejected (bad_reply) and not rewritten. lifetime is consumed before signing. The issuer sets top-level api from its config; a client cannot set it. When payload.cert includes login or 2fa, payload.permit is required, non-empty, and must not contain *. Default lifetime when omitted: 90 days with a non-empty cert list, otherwise 1 hour (config).",
   "type": "object",
   "required": [
     "payload"

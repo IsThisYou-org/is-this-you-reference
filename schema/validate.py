@@ -356,8 +356,48 @@ check(
 check(
     "certificate: permit star, exact, and wildcard",
     "certificate.schema.json",
-    mutate("certificate.design-doc.json",
+    mutate("certificate.issuer-openapi.json",
            lambda doc: doc["payload"].update(permit=["*", "example.com", "*.example.com"])),
+    True,
+)
+check(
+    "certificate: login permit named host",
+    "certificate.schema.json",
+    example("certificate.design-doc.json"),
+    True,
+)
+check(
+    "certificate: 2fa permit named host",
+    "certificate.schema.json",
+    mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(cert=["2fa"], permit=["login.example.com"])),
+    True,
+)
+check(
+    "cert-request: login permit named host",
+    "cert-request.schema.json",
+    mutate("cert-request.age.json",
+           lambda doc: doc["payload"].update(cert=["login"], permit=["www.example.com"])),
+    True,
+)
+check(
+    "unsigned-object: login permit named host",
+    "unsigned-object.schema.json",
+    example("certificate.design-doc.json"),
+    True,
+)
+check(
+    "attestation: login cert with permit and reply",
+    "attestation.schema.json",
+    example("attestation.design-doc.json"),
+    True,
+)
+check(
+    "cert-challenge: login requires reply",
+    "cert-challenge.schema.json",
+    challenge({
+        "req": ["login"],
+        "reply": "www.example.com"
+    }),
     True,
 )
 check(
@@ -604,6 +644,34 @@ NEGATIVE = [
      mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["https://example.com"]))),
     ("certificate: permit bare star-dot", "certificate",
      mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["*."]))),
+    ("certificate: permit empty list", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=[]))),
+    ("certificate: login without permit", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].pop("permit"))),
+    ("certificate: 2fa without permit", "certificate",
+     mutate("certificate.design-doc.json",
+            lambda doc: (doc["payload"].update(cert=["2fa"]), doc["payload"].pop("permit")))),
+    ("certificate: login permit star", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["*"]))),
+    ("certificate: login permit star and host", "certificate",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(permit=["*", "www.example.com"]))),
+    ("cert-request: login without permit", "cert-request",
+     mutate("cert-request.age.json",
+            lambda doc: (doc["payload"].update(cert=["login"]), doc["payload"].pop("permit")))),
+    ("cert-request: 2fa permit star", "cert-request",
+     mutate("cert-request.age.json", lambda doc: doc["payload"].update(cert=["2fa"], permit=["*"]))),
+    ("unsigned-object: login without permit", "unsigned-object",
+     mutate("certificate.design-doc.json", lambda doc: doc["payload"].pop("permit"))),
+    ("attestation: login cert without permit", "attestation",
+     mutate("attestation.design-doc.json", lambda doc: doc["payload"]["cert"]["payload"].pop("permit"))),
+    ("attestation: login qry without reply", "attestation",
+     mutate("attestation.design-doc.json", lambda doc: doc["payload"]["qry"].pop("reply"))),
+    ("cert-challenge: login without reply", "cert-challenge", challenge({
+        "req": ["login"]
+    })),
+    ("cert-challenge: 2fa without reply", "cert-challenge", challenge({
+        "req": ["2fa"]
+    })),
     ("certificate: show_on bare string", "certificate",
      mutate("certificate.design-doc.json", lambda doc: doc["payload"].update(show_on="example.com"))),
     ("certificate: show_on glued wildcard", "certificate",

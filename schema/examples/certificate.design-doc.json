@@ -11,6 +11,9 @@
     "color": "#1a73e8",
     "domain": "james.isthisyou.me",
     "label": "Acme staff",
+    "permit": [
+      "www.example.com"
+    ],
     "until": 1827590400
   },
   "pubkey": "dnrhrpr7-kbqkcpr7-eng1pffx-7atwre7z",

@@ -57,5 +57,5 @@
   ],
   "additionalProperties": false,
   "title": "Attestation (certificate presentation)",
-  "description": "Short-lived response signed by a single-use pool key under the user's domain. payload.cert is the full certificate as issued (not a list of type names). payload.qry is the payload of the challenge being answered. Top-level api and reply are absent."
+  "description": "Short-lived response signed by a single-use pool key under the user's domain. payload.cert is the full certificate as issued (not a list of type names). payload.qry is the payload of the challenge being answered. When the embedded certificate's payload.cert includes login or 2fa, that certificate's payload.permit is required, non-empty, and must not contain *, and payload.qry.reply is required. A receiving site verifies the certificate issuer, that its own endpoint host is allowed by the certificate (api or permit), that the signed reply matches the site, and that the request id matches an outstanding challenge. Top-level api and reply are absent."
 }
